@@ -252,8 +252,8 @@
     /* The picker is laid out like the house on the home page: three rooms, each
        with its own photo, and the appliance categories that live in it. A
        category is placed by id first, then by a word in its name (so a store
-       whose ids differ still lands in the right room); anything unplaced goes
-       in a fourth "More appliances" group rather than disappearing. */
+       whose ids differ still lands in the right room). Only the three rooms are
+       shown: a category that fits none of them is left out (owner, 2026-11-19). */
     const ROOMS = [
       { key: 'living', img: 'assets/img/finder/living.jpg',
         name: ['أجهزة غرفة المعيشة', 'Living Room Appliances'],
@@ -291,11 +291,11 @@
       const topName = top && top !== node ? top.name : '';
       if (COLLECTION.test(own) || COLLECTION.test(topName)) return null;
       if (TREE.length && !node && !ROOMS.some(r => r.words.test(own))) return null;   // gone from the store
-      if (OTHER.test(own)) return 'more';
+      if (OTHER.test(own)) return null;                 // not an appliance (owner, 2026-11-19)
       const byOwn = ROOMS.find(r => r.words.test(own));
       if (byOwn) return byOwn.key;
       const byTop = topName && ROOMS.find(r => r.words.test(topName));
-      return byTop ? byTop.key : 'more';
+      return byTop ? byTop.key : null;                  // the page shows the three rooms only
     }
     /* "No frost" alone says little: a sub-type whose name does not already
        carry its parent's word is shown as "Refrigerators (No frost)". */
@@ -334,15 +334,14 @@
       });
       const by = treeInfo();
       const groups = ROOMS.map(r => Object.assign({ list: [] }, r));
-      const more = { key: 'more', name: ['منتجات أخرى', 'More products'], list: [] };
       cats.forEach(c => {
         const k = roomOf(c, by, toAr);
         if (!k) return;
-        (groups.find(g => g.key === k) || more).list.push(Object.assign({}, c, { label: labelOf(c, by) }));
+        const g = groups.find(x => x.key === k);
+        if (g) g.list.push(Object.assign({}, c, { label: labelOf(c, by) }));
       });
       // sub-types of one appliance sit together ("Refrigerators (No frost)" next to "(Defrost)")
       groups.forEach(g => g.list.sort((x, y) => String(x.label).localeCompare(String(y.label), A.EN() ? 'en' : 'ar')));
-      if (more.list.length) groups.push(more);
 
       const tile = c =>
         '<a class="fnd-tile" href="?cat=' + encodeURIComponent(c.id) + '">' +

@@ -54,16 +54,28 @@
   /* The footer's small print. The old wording explained third-party sellers,
      which only exist while the price comparer is on; with it switched off the
      footer speaks for SADKO alone. The seller sentence returns with the comparer. */
-  window.skLegal = () => {
+  /* Three lines, centred (owner, 2026-11-19): the notice, then the help line,
+     then the copyright. skLegal() still returns the whole notice as one string. */
+  window.skLegalParts = () => {
     const ar = LANG !== 'en';
-    let txt = ar
-      ? 'نحدّث الأسعار والعروض والتوافر باستمرار، وقد تتغير دون إشعار مسبق. صور المنتجات للتوضيح، والمواصفات وفق بيانات الشركة المصنّعة. ولأى استفسار، فريق خدمة العملاء فى انتظارك على 19140.'
-      : 'Prices, offers and availability are updated regularly and may change without prior notice. Product images are for illustration, and specifications follow the manufacturer’s data. For any question, our customer care team is ready to help on 19140.';
-    if (window.skFeature && window.skFeature.on('compare')) txt += ar
+    let notice = ar
+      ? 'نحدّث الأسعار والعروض والتوافر باستمرار، وقد تتغير دون إشعار مسبق. صور المنتجات للتوضيح، والمواصفات وفق بيانات الشركة المصنّعة.'
+      : 'Prices, offers and availability are updated regularly and may change without prior notice. Product images are for illustration, and specifications follow the manufacturer’s data.';
+    if (window.skFeature && window.skFeature.on('compare')) notice += ar
       ? ' وتغطى مقارنة الأسعار متاجر مدعومة محددة، ويقدّم الضمان والتركيب والاسترجاع البائع المذكور فى كل عرض.'
       : ' Price comparison covers a specific list of supported stores; warranty, installation and returns come from the seller named on each offer.';
-    return txt;
+    const help = ar
+      ? 'ولأى استفسار، فريق خدمة العملاء فى انتظارك على 19140.'
+      : 'For any question, our customer care team is ready to help on 19140.';
+    const copy = '© ' + (ar ? 'صادكو جروب' : 'SADKO Group') + ' 2026';
+    return [notice, help, copy];
   };
+  window.skLegal = () => window.skLegalParts().slice(0, 2).join(' ');
+  window.skLegalHtml = () => window.skLegalParts()
+    .map(s => '<span class="foot__line">' + esc(s) + '</span>').join('');
+  window.skFootTag = () => (LANG !== 'en'
+    ? 'مجموعة صادكو، منذ 1986، والموزّع الوحيد لكريازى.'
+    : 'SADKO Group, since 1986, sole distributor of Kiriazi.');
   window.skSocial = () => '<div class="foot__social">' + SOCIAL.map(s =>
     '<a href="' + s[1] + '" target="_blank" rel="noopener" aria-label="' + s[0] + '" title="' + s[0] + '">' + s[2] + '</a>').join('') + '</div>';
 
@@ -495,7 +507,7 @@
          on mid-shop — and "الرئيسية" is already the first link in the strap right
          beside it for anyone who does want it. aria-label/title say where it
          goes, since a brand mark otherwise reads as "back to home" by convention. */
-      `<a class="sk-nav__logo" href="${P('shop.html')}" aria-label="${N.all}" title="${N.all}"><img src="${P('assets/img/sadko-logo-256.webp')}" alt="صادكو جروب"></a>` +
+      `<a class="sk-nav__logo" href="${P('shop.html')}" aria-label="${N.all}" title="${N.all}"><img src="${P('assets/img/sadko-logo-256.webp?v=2')}" alt="صادكو جروب"></a>` +
       `<nav class="sk-nav__links sk-glass" aria-label="${N.pagesAria}">` +
         A('home', N.home, 'index.html') +
         `<div class="sk-shop">` +
@@ -526,7 +538,7 @@
       `<button type="button" class="sk-msearch sk-glass" data-sk-search aria-label="${N.search}" title="${N.search}">${iconSearch}</button>` +
       `<span class="sk-nav__side">` +
         `<button type="button" class="sk-lang sk-glass" title="${N.langTitle}" aria-label="${N.langTitle}">${N.langBtn}</button>` +
-        `<a class="sk-hotline" href="tel:19140" dir="ltr">${N.call}</a>` +
+        `<a class="sk-hotline" href="tel:19140" dir="ltr" aria-label="${N.call}">19140</a>` +
         `<a class="sk-cart sk-glass sk-acct${active === 'account' ? ' is-active' : ''}" href="${P('account.html')}" aria-label="${N.acctAria}" title="${N.acctAria}">${iconAcct}<em class="sk-acct__dot" hidden></em></a>` +
         `<a class="sk-cart sk-glass${active === 'saved' ? ' is-active' : ''}" href="${P('saved.html')}" aria-label="${N.savedAria}" title="${N.savedAria}">${iconSaved}<em class="sk-saved__badge" hidden>0</em></a>` +
         `<a class="sk-cart sk-glass${active === 'cart' ? ' is-active' : ''}" href="${P('cart.html')}" aria-label="${N.cartAria}">${iconCart}<em class="sk-cart__badge" hidden>0</em></a>` +
@@ -554,7 +566,7 @@
       `<a class="sk-dlink${cls ? ' ' + cls : ''}${active === k ? ' is-active' : ''}" href="${P(href)}">${esc(label)}</a>`;
     drawer.innerHTML =
       `<div class="sk-drawer__top">` +
-        `<a class="sk-drawer__logo" href="${P('shop.html')}" aria-label="${N.all}" title="${N.all}"><img src="${P('assets/img/sadko-logo-256.webp')}" alt="صادكو جروب"></a>` +
+        `<a class="sk-drawer__logo" href="${P('shop.html')}" aria-label="${N.all}" title="${N.all}"><img src="${P('assets/img/sadko-logo-256.webp?v=2')}" alt="صادكو جروب"></a>` +
         `<button type="button" class="sk-drawer__x" aria-label="${N.close}">&times;</button>` +
       `</div>` +
       `<div class="sk-drawer__icons">` +
@@ -578,7 +590,7 @@
       `</nav>` +
       `<div class="sk-drawer__foot">` +
         `<button type="button" class="sk-dlang">${LANG === 'en' ? 'العربية' : 'English'} · ${N.langBtn}</button>` +
-        `<a class="sk-dcall" href="tel:19140" dir="ltr">${N.call}</a>` +
+        `<a class="sk-dcall" href="tel:19140" dir="ltr" aria-label="${N.call}">19140</a>` +
       `</div>`;
     document.body.appendChild(scrim);
     document.body.appendChild(drawer);
@@ -682,10 +694,70 @@
     applySiteSettings();
     dropHiddenLinks(document.body);
     cleanLinks(document);
+    telMark(document.body);
     new MutationObserver(ms => ms.forEach(m => {
       if (m.type === 'attributes') { if (m.target.tagName === 'A') cleanLinks(m.target); return; }
-      m.addedNodes.forEach(n => { if (n.nodeType === 1) { dropHiddenLinks(n); cleanLinks(n); } });
+      m.addedNodes.forEach(n => {
+        if (n.nodeType === 1) { dropHiddenLinks(n); cleanLinks(n); telMark(n); }
+        else if (n.nodeType === 3) telMark(n);
+      });
     })).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['href'] });
+  }
+
+  /* The hotline as the brand draws it (visual identity, 2026-11-19): every
+     "19140" in the page, static or rendered later by a page script, becomes
+     the approved graphic with the handset over the 1. Black or white only,
+     picked from the surrounding text colour so it reads on any background.
+     It is always a tel: link (a tap dials on a phone); one already inside a
+     link or button keeps that element's own action. The digits stay in the
+     image's alt, so copying, search and screen readers still get 19140. */
+  const TEL_NUM = '19140';
+  let telMarkOn = true;
+  const TEL_SKIP = /^(script|style|textarea|input|select|option|title|noscript|code|pre|svg)$/i;
+  function telTone(el) {
+    const m = (getComputedStyle(el).color || '').match(/[\d.]+/g);
+    if (!m || m.length < 3) return 'black';
+    const lum = 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2];
+    return lum > 140 ? 'white' : 'black';
+  }
+  function telMark(root) {
+    if (!telMarkOn || !root) return;
+    const nodes = [];
+    if (root.nodeType === 3) { if (root.nodeValue.indexOf(TEL_NUM) >= 0) nodes.push(root); }
+    else {
+      const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT,
+        { acceptNode: n => (n.nodeValue.indexOf(TEL_NUM) >= 0 ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) });
+      while (w.nextNode()) nodes.push(w.currentNode);
+    }
+    nodes.forEach(n => {
+      const host = n.parentElement;
+      if (!host || !n.parentNode) return;
+      for (let e = host; e; e = e.parentElement) {
+        if (TEL_SKIP.test(e.tagName) || e.isContentEditable || e.hasAttribute('data-no-telmark')) return;
+      }
+      const tone = telTone(host);
+      const inAction = host.closest('a, button');
+      const frag = document.createDocumentFragment();
+      const parts = n.nodeValue.split(TEL_NUM);
+      parts.forEach((txt, i) => {
+        if (txt) frag.appendChild(document.createTextNode(txt));
+        if (i === parts.length - 1) return;
+        const img = document.createElement('img');
+        img.className = 'sk-telmark';
+        img.src = P('assets/img/tel-19140-' + tone + '.png?v=1');
+        img.alt = TEL_NUM;
+        img.draggable = false;
+        if (inAction) { frag.appendChild(img); return; }
+        const a = document.createElement('a');
+        a.className = 'sk-tel';
+        a.href = 'tel:' + TEL_NUM;
+        a.dir = 'ltr';
+        a.setAttribute('aria-label', TEL_NUM);
+        a.appendChild(img);
+        frag.appendChild(a);
+      });
+      n.parentNode.replaceChild(frag, n);
+    });
   }
 
   /* Site-wide settings the owner edits in the admin portal (Site bar &
@@ -700,6 +772,10 @@
         if (!cfg) return;
         const hot = String(cfg.hotline || '').replace(/[^0-9+]/g, '');
         if (hot && hot !== '19140') {
+          /* the brand graphic says 19140, so a different number goes back to plain text */
+          telMarkOn = false;
+          document.querySelectorAll('a.sk-tel').forEach(a => a.setAttribute('aria-label', hot));
+          document.querySelectorAll('img.sk-telmark').forEach(i => i.replaceWith(document.createTextNode(hot)));
           document.querySelectorAll('a[href="tel:19140"]').forEach(a => {
             a.setAttribute('href', 'tel:' + hot);
             a.childNodes.forEach(n => { if (n.nodeType === 3) n.textContent = n.textContent.replace('19140', hot); });
@@ -788,20 +864,20 @@
     if (document.querySelector('[data-footer]')) return;        // app pages own theirs
     const tt = (ar, en) => (LANG === 'en' ? en : ar);
     const groups = [
-      { h: tt('صادكو', 'SADKO'), items: [
+      { k: 'about', h: tt('صادكو', 'SADKO'), items: [
         [tt('من نحن', 'About us'), 'about.html'],
         [tt('تواصل معنا', 'Contact us'), 'contact.html'],
         [tt('المعارض', 'Showrooms'), 'showrooms.html'], [tt('حسابى', 'My account'), 'account.html'] ] },
-      { h: tt('قبل الشراء', 'Before you buy'), items: [
+      { k: 'before', h: tt('قبل الشراء', 'Before you buy'), items: [
         [tt('ساعدنى أختار', 'Help me choose'), 'finder.html'], [tt('دليلك للاختيار', 'Buying guides'), 'guides.html'],
         [tt('قارن الأسعار', 'Compare prices'), 'compare.html'], [tt('خطط التجهيز', 'Shopping plans'), 'plan.html'] ] },
-      { h: tt('بعد الشراء', 'After you buy'), items: [
+      { k: 'after', h: tt('بعد الشراء', 'After you buy'), items: [
         [tt('أجهزتى والضمان', 'My appliances & warranty'), 'appliances.html'], [tt('مركز خدمة العملاء', 'Customer care'), 'care.html'],
         [tt('طلباتى', 'My orders'), 'orders.html'], [tt('التوصيل والتركيب', 'Delivery & installation'), 'delivery.html'] ] },
-      { h: tt('معلومات', 'Information'), items: [
+      { k: 'info', h: tt('معلومات', 'Information'), items: [
         [tt('الضمان والاسترجاع', 'Warranty & returns'), 'warranty.html'], [tt('الخصوصية', 'Privacy'), 'privacy.html'],
         [tt('شروط الاستخدام', 'Terms of use'), 'terms.html'] ] },
-    ].map(g => ({ h: g.h, items: g.items.filter(it => shown(it[1])) }));
+    ].map(g => ({ k: g.k, h: g.h, items: g.items.filter(it => shown(it[1])) }));
     let el = document.querySelector('footer.foot');
     const home = !!document.getElementById('world');
     /* No footer on the 3D home (2026-11-12): the tour ends on the laundry
@@ -812,16 +888,14 @@
     el.className = 'foot sk-foot' + (home ? ' sk-foot--home' : '');
     el.innerHTML =
       '<div class="foot__inner"><div class="foot__cols">' +
-      groups.map(c => '<div><h4>' + esc(c.h) + '</h4><ul>' +
+      groups.map(c => '<div class="foot__col foot__col--' + c.k + '"><h4>' + esc(c.h) + '</h4><ul>' +
         c.items.map(i => '<li><a href="' + P(i[1]) + '">' + esc(i[0]) + '</a></li>').join('') + '</ul></div>').join('') +
       '<div class="foot__contact"><h4>' + tt('اتصل بنا', 'Talk to us') + '</h4><ul>' +
         '<li><a href="tel:19140" dir="ltr">19140</a></li>' +
         '<li><a href="mailto:csupport@sadko-group.com" dir="ltr">csupport@sadko-group.com</a></li></ul>' +
         window.skSocial() +
-        '<p class="foot__tag">' + tt('مجموعة صادكو، من 1986، والموزّع الوحيد لكريازى.', 'SADKO Group, since 1986, sole distributor of Kiriazi.') + '</p></div>' +
-      '</div><p class="foot__legal">' +
-        esc(window.skLegal()) +
-        '<br>© ' + tt('صادكو جروب', 'SADKO Group') + ' 2026</p></div>';
+        '<p class="foot__tag">' + esc(window.skFootTag()) + '</p></div>' +
+      '</div><p class="foot__legal">' + window.skLegalHtml() + '</p></div>';
   }
 
   /* ---- add-to-cart buttons on the static category pages ---- */
@@ -991,7 +1065,7 @@
        first content block after the strap is padded down to clear it. */
     .sk-nav--solid{position:fixed;}
     .sk-nav--solid+*{padding-top:calc(var(--sk-nav-h,86px) + 20px)!important;}
-    .sk-nav__logo img{height:52px;width:auto;display:block;}
+    .sk-nav__logo img{height:68px;width:auto;display:block;margin:-8px 0;}
     /* the links pill sits dead-centre of the viewport, like an iOS nav */
     .sk-nav__links{position:absolute;left:50%;top:10px;transform:translateX(-50%);
       display:flex;align-items:center;gap:2px;padding:5px;border-radius:999px;}
@@ -1066,7 +1140,7 @@
     .sk-drawer.sk-nav--en{direction:ltr;}
     .sk-drawer.is-open{transform:translateX(0);}
     .sk-drawer__top{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 8px;flex:0 0 auto;}
-    .sk-drawer__logo img{height:46px;width:auto;display:block;}
+    .sk-drawer__logo img{height:60px;width:auto;display:block;}
     .sk-drawer__x{font-size:1.9rem;line-height:1;background:none;border:0;color:#28464b;cursor:pointer;
       width:42px;height:42px;border-radius:50%;display:grid;place-items:center;}
     .sk-drawer__x:hover{background:rgba(46,126,136,.12);}
@@ -1098,11 +1172,18 @@
       background:rgba(255,255,255,.55);border:1px solid rgba(46,126,136,.28);border-radius:999px;padding:11px 16px;}
     .sk-dcall{flex:1;text-align:center;font:800 .92rem 'Cairo',sans-serif;color:#241a05;text-decoration:none;
       background:#fe9800;border-radius:999px;padding:12px;box-shadow:0 6px 16px rgba(254,152,0,.35);}
+    /* The word, then the number, in the reading order of the page: "اتصل 19140"
+       read right to left on the Arabic site, "Call 19140" left to right in
+       English. As flex items the word and the brand graphic follow source order
+       in the button's direction, with no bidi guesswork around the image. */
+    .sk-hotline,.sk-dcall{display:flex;align-items:center;justify-content:center;gap:.35em;direction:ltr;}
+    html[dir=rtl] .sk-hotline,html[dir=rtl] .sk-dcall{direction:rtl;}
+    .sk-hotline img.sk-telmark,.sk-dcall img.sk-telmark{margin:0;}
     html.sk-lock{overflow:hidden;}
     /* ---- shared company footer (legacy + home pages) ---- */
     .sk-foot{background:#2E7E88;color:#fff;direction:rtl;font-family:'Cairo','Segoe UI',system-ui,sans-serif;}
     .sk-nav--en~.sk-foot,html[dir=ltr] .sk-foot{direction:ltr;}
-    .sk-foot .foot__inner{max-width:1240px;margin:0 auto;padding:40px clamp(16px,4vw,48px);}
+    .sk-foot .foot__inner{max-width:var(--page-max,1760px);margin:0 auto;padding:40px clamp(16px,4vw,48px);}
     .sk-foot .foot__cols{display:grid;gap:26px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));text-align:start;}
     .sk-foot h4{margin:0 0 10px;font-size:.95rem;color:#fff;}
     .sk-foot ul{list-style:none;margin:0;padding:0;display:grid;gap:8px;}
@@ -1115,8 +1196,32 @@
     .foot__social a{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;
       background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.3);transition:background .18s,color .18s,transform .15s;}
     .foot__social a:hover{background:#fff;color:#2E7E88;transform:translateY(-1px);}
-    .sk-foot .foot__legal{max-width:1240px;margin:22px auto 0;padding:18px clamp(16px,4vw,48px) 6px;
+    .sk-foot .foot__legal{max-width:var(--page-max,1760px);margin:22px auto 0;padding:18px clamp(16px,4vw,48px) 6px;
       border-top:1px solid rgba(255,255,255,.22);font-size:.78rem;opacity:.8;line-height:1.9;}
+    /* The small print: three centred lines (notice, help line, copyright). */
+    .foot .foot__legal{text-align:center;}
+    .foot .foot__line{display:block;}
+    /* "SADKO Group, since 1986, sole distributor of Kiriazi." stays on one line
+       on every screen: it never wraps, the contact column grows to fit it on
+       wide screens, spans the full row on phones, and the type eases down on
+       the narrowest phones so it still fits. */
+    .foot .foot__tag{margin:14px 0 0;opacity:.8;line-height:1.8;white-space:nowrap;
+      font-size:clamp(.68rem,3.3vw,.82rem);}
+    @media (min-width:561px){
+      .foot .foot__cols{display:flex;flex-wrap:wrap;gap:26px;}
+      .foot .foot__cols>*{flex:1 1 160px;min-width:0;}
+      .foot .foot__cols>.foot__contact{flex:1 0 auto;min-width:max-content;}
+    }
+    @media (max-width:560px){ .foot .foot__cols>.foot__contact{grid-column:1/-1;} }
+    /* Phones only: "Before you buy" moves next to "After you buy", and
+       "Information" takes its old place next to "SADKO". */
+    @media (max-width:560px){
+      .foot .foot__col--about{order:1;} .foot .foot__col--info{order:2;}
+      .foot .foot__col--after{order:3;} .foot .foot__col--before{order:4;}
+      .foot .foot__cols>.foot__contact{order:5;}
+    }
+    /* The call buttons show the brand number alone (owner, 2026-11-19); the
+       link's aria-label still says "Call 19140" / "اتصل 19140". */
     /* on the 3D home the footer sits at the very bottom of the scroll, above the fixed scene */
     .sk-foot--home{position:relative;z-index:32;}
     @media (max-width:560px){ .sk-foot .foot__cols{grid-template-columns:repeat(2,1fr);gap:20px;} }
@@ -1218,7 +1323,7 @@
       .sk-nav--solid+*{margin-top:64px;padding-top:26px!important;}
       .sk-burger{display:flex;position:absolute;left:clamp(10px,3vw,18px);top:50%;transform:translateY(-50%);}
       .sk-nav__logo{margin:0;}
-      .sk-nav__logo img{height:46px;}
+      .sk-nav__logo img{height:58px;margin:-6px 0;}
       .sk-nav__links,.sk-nav__side{display:none;}
       .sk-msearch{display:flex;align-items:center;justify-content:center;position:absolute;right:clamp(10px,3vw,18px);
         top:50%;transform:translateY(-50%);width:46px;height:46px;border-radius:14px;cursor:pointer;color:#28464b;
@@ -1226,6 +1331,10 @@
       .sk-search{padding-top:72px;}
       .sk-search__x{top:12px;width:42px;height:42px;}
     }
+    /* brand hotline graphic: the bottom of the image is the digits' baseline */
+    img.sk-telmark{display:inline-block;height:1.5em;width:auto;max-width:none;vertical-align:baseline;
+      margin:0 .1em;border:0;background:none;box-shadow:none;border-radius:0;pointer-events:none;}
+    a.sk-tel{display:inline-block;line-height:1;text-decoration:none;}
     /* the home page has no sticky spacer (fixed overlay), so no top margin there */
     @media (max-width:1080px){ .sk-nav--overlay+*{margin-top:0;} }
     `;

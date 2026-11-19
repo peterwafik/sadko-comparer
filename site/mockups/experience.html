@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Mockups: choose how to shop | SADKO</title>
-<link rel="icon" href="../assets/img/sadko-logo-256.png">
+<link rel="icon" href="../assets/img/sadko-logo-256.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
@@ -336,7 +336,7 @@ a{color:var(--teal-text)}
       <h1>Let every visitor choose how to shop, and switch back with one press</h1>
       <p>SADKO has two ways to shop: the <b>3D house</b>, where you walk through rooms and tap an appliance, and the <b>classic shop</b>, which is a normal product list with search and filters. Below are four ways to offer that choice. Each frame works: press the buttons inside it. Use “Start over” to see it again as a first visit. The screens are in Arabic as on the real site; the notes under each one give the English wording.</p>
     </div>
-    <img src="../assets/img/sadko-logo-256.png" alt="SADKO">
+    <img src="../assets/img/sadko-logo-256.png?v=2" alt="SADKO">
   </header>
 
   <div class="rec">
@@ -509,18 +509,18 @@ a{color:var(--teal-text)}
   function deskStrap(c, mode){
     const glass = mode === 'house';
     const sw = (c==='c3'||c==='c5') ? switchHTML(mode) : '';
-    return '<div class="strap '+(glass?'strap--glass':'strap--solid')+'"><img class="logo" src="'+IMG+'sadko-logo-256.png" alt="">' +
+    return '<div class="strap '+(glass?'strap--glass':'strap--solid')+'"><img class="logo" src="'+IMG+'sadko-logo-256.png?v=2" alt="">' +
       '<nav><a>الرئيسية</a><a>المتجر</a><a>ساعدني أختار</a><a>تواصل معنا</a></nav><span class="sp"></span>' + sw +
       '<span class="ic">'+I.user+'</span><span class="ic">'+I.cart+'</span><span class="call">اتصل 19140</span></div>';
   }
   function phoneStrap(){
-    return '<div class="pstrap"><img class="logo" src="'+IMG+'sadko-logo-256.png" alt=""><span class="burger">'+I.burger+'</span></div>';
+    return '<div class="pstrap"><img class="logo" src="'+IMG+'sadko-logo-256.png?v=2" alt=""><span class="burger">'+I.burger+'</span></div>';
   }
   const shopThumbs = n => PRODUCTS.slice(0,n).map(p=>'<i style="background-image:url('+p.i+')"></i>').join('');
 
   function doorHTML(phone){
     return '<div class="door" data-gate>' +
-      '<div class="door__head"><img src="'+IMG+'sadko-logo-256.png" alt=""><h3>أهلاً بك في صادكو. كيف تحب أن تتسوق؟</h3><p>اختر طريقة، وتقدر تغيّرها في أي وقت بضغطة واحدة.</p></div>' +
+      '<div class="door__head"><img src="'+IMG+'sadko-logo-256.png?v=2" alt=""><h3>أهلاً بك في صادكو. كيف تحب أن تتسوق؟</h3><p>اختر طريقة، وتقدر تغيّرها في أي وقت بضغطة واحدة.</p></div>' +
       '<div class="door__pair">' +
         '<button class="choice" data-go="house"><div class="pic" style="background-image:url('+IMG+(phone?'still_1v8.jpg':'still_1v8.jpg')+')"></div>' +
           '<div class="txt"><span class="ico">'+I.house+'</span><b>تجوّل في البيت</b><span>شاهد الأجهزة داخل غرف حقيقية واضغط على ما يعجبك.</span><div class="go">ادخل البيت</div></div></button>' +
@@ -639,8 +639,8 @@ a{color:var(--teal-text)}
       '<div class="pc"><div class="im" style="background-image:url('+p.i+')"></div><div class="t">'+T.titles[i]+'</div><div class="p">'+T.price(p.p)+'</div><div class="add">'+T.add+'</div></div>' : '').join('');
     const copyHTML = i => '<small>'+T.rooms[i].eb+'</small><h3>'+T.rooms[i].h+'</h3><p>'+T.rooms[i].p+'</p>';
     const strapHTML = () => phone
-      ? '<div class="pstrap"><img class="logo" src="'+IMG+'sadko-logo-256.png" alt=""><span class="burger">'+I.burger+'</span></div>'
-      : '<div class="strap strap--glass"><img class="logo" src="'+IMG+'sadko-logo-256.png" alt=""><nav>'+T.nav.map(n=>'<a>'+n+'</a>').join('')+'</nav><span class="sp"></span>' +
+      ? '<div class="pstrap"><img class="logo" src="'+IMG+'sadko-logo-256.png?v=2" alt=""><span class="burger">'+I.burger+'</span></div>'
+      : '<div class="strap strap--glass"><img class="logo" src="'+IMG+'sadko-logo-256.png?v=2" alt=""><nav>'+T.nav.map(n=>'<a>'+n+'</a>').join('')+'</nav><span class="sp"></span>' +
         '<span class="ic">'+I.user+'</span><span class="ic">'+I.cart+'</span><span class="call">'+T.call+'</span></div>';
 
     function build(){

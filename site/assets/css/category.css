@@ -55,7 +55,7 @@ html, body { margin: 0; background: var(--bg); color: var(--ink);
 .chip:hover { background: var(--accent); color:#fff; }
 
 /* ---------- grid ---------- */
-.wrap { padding: clamp(18px, 3vw, 36px) clamp(16px, 4vw, 48px) 72px; max-width: 1440px; margin: 0 auto; }
+.wrap { padding: clamp(18px, 3vw, 36px) clamp(16px, 4vw, 48px) 72px; max-width: var(--page-max, 1760px); margin: 0 auto; }
 .grid { display: grid; gap: var(--sk-grid-gap);
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
   align-items: stretch; }   /* every card in a row is the same height */
@@ -156,8 +156,8 @@ html, body { margin: 0; background: var(--bg); color: var(--ink);
 
 /* ---------- footer ---------- */
 .foot { background: #2E7E88; color:#fff; }
-.foot__inner { max-width: 1440px; margin: 0 auto; padding: 40px clamp(16px, 4vw, 48px); text-align: center; }
-.foot__logo { height: 56px; margin-bottom: 14px; }
+.foot__inner { max-width: var(--page-max, 1760px); margin: 0 auto; padding: 40px clamp(16px, 4vw, 48px); text-align: center; }
+.foot__logo { height: 80px; margin-bottom: 14px; }
 .foot p { margin: 6px 0; font-size: .92rem; }
 .foot a { color: #14343a; text-decoration: none; font-weight: 700; }
 .foot__copy { opacity: .55; font-size: .8rem !important; margin-top: 16px !important; }

@@ -237,9 +237,9 @@
       .catch(() => { root.innerHTML = A.empty(t('تعذّر تحميل بيانات المساعد.', 'Could not load the finder data.')); });
 
     function boot(all, cats) {
-      if (!CAT) return renderPicker(cats);
+      if (!CAT) return renderPicker(cats, all);
       state.list = all.filter(p => String(p.categoryId) === String(CAT));
-      if (!state.list.length) return renderPicker(cats, t('لا توجد منتجات فى هذه الفئة حالياً، اختر فئة أخرى.', 'No products in that category yet. Pick another.'));
+      if (!state.list.length) return renderPicker(cats, all, t('لا توجد منتجات فى هذه الفئة حالياً، اختر فئة أخرى.', 'No products in that category yet. Pick another.'));
       state.family = window.skSpecs.FAMILY[String(CAT)] || '_default';
       BRANDS = [...new Set(state.list.map(p => { const s = window.skSpecs.of(p); return s.brand && s.brand.en; }).filter(Boolean))].sort();
       // reuse anything the visitor told us before
@@ -249,15 +249,90 @@
       renderForm();
     }
 
-    function renderPicker(cats, msg) {
+    /* The picker is laid out like the house on the home page: three rooms, each
+       with its own photo, and the appliance categories that live in it. A
+       category is placed by id first, then by a word in its name (so a store
+       whose ids differ still lands in the right room); anything unplaced goes
+       in a fourth "More appliances" group rather than disappearing. */
+    const ROOMS = [
+      { key: 'living', img: 'assets/img/finder/living.jpg',
+        name: ['أجهزة غرفة المعيشة', 'Living Room Appliances'],
+        ids: ['38022381', '38032005', '50318054', '102858075'],
+        words: /تليفزيون|تلفزيون|شاش|تكييف|مراوح|مروح|مبردات هواء|مبرد هواء|مبردات مياه|مبرد مياه|دفاي|tv|air cond|fan|cooler|dispenser|space heater/i },
+      { key: 'kitchen', img: 'assets/img/finder/kitchen.jpg',
+        name: ['أجهزة المطبخ', 'Kitchen Appliances'],
+        ids: ['38003882', '38005648', '38003799', '112439376'],
+        words: /ثلاج|فريزر|أفران|فرن|بوتاجاز|ميكرو|أجهزة صغيرة|غسالات أطباق|شفاط|fridge|refrigerator|freezer|oven|cooker|microwave|small appliance|dishwasher|hood/i },
+      { key: 'laundry', img: 'assets/img/finder/laundry.jpg',
+        name: ['أجهزة الغسيل والتنظيف', 'Laundry & Cleaning Appliances'],
+        ids: ['38005652', '40507239'],
+        words: /غسال|مجفف|سخان|مكاو|مكنس|washer|washing|dryer|water heater|iron|vacuum/i },
+    ];
+    function roomOf(c) {
+      const id = String(c.id);
+      const byId = ROOMS.find(r => r.ids.includes(id));
+      if (byId) return byId.key;
+      const byWord = ROOMS.find(r => r.words.test(String(c.name || '')));
+      return byWord ? byWord.key : 'more';
+    }
+
+    function renderPicker(cats, all, msg) {
+      // one real product photo per category, so each tile shows what it holds:
+      // a product whose title echoes the category name (so a heater filed under
+      // "fans" is not the face of fans), and among those the top-priced model,
+      // whose photos are usually the studio ones
+      const stems = {};
+      // titles are Arabic in both languages, so match on the Arabic category name
+      const toAr = {};
+      Object.entries(window.skCatEn || {}).forEach(([ar, en]) => { toAr[en] = ar; });
+      cats.forEach(c => {
+        stems[String(c.id)] = String(toAr[c.name] || c.name || '').split(/[\s،,&]+/)
+          .map(w => w.replace(/^(و|ال)/, '').replace(/^ال/, '')).filter(w => w.length >= 3)
+          .map(w => w.slice(0, 3).toLowerCase())
+          .filter(s => !/^(أجه|اجه|صغي|app|sma|and)$/.test(s));   // generic words say nothing
+      });
+      const thumb = {}, best = {};
+      (all || []).forEach(p => {
+        if (!p.image) return;
+        const k = String(p.categoryId), title = String(p.title || '').toLowerCase();
+        const hit = (stems[k] || []).some(s => title.indexOf(s) >= 0) ? 1 : 0;
+        const score = hit * 1e9 + (Number(p.price) || 0);
+        if (best[k] == null || score > best[k]) { best[k] = score; thumb[k] = p.image; }
+      });
+      const groups = ROOMS.map(r => Object.assign({ list: [] }, r));
+      const more = { key: 'more', name: ['أجهزة أخرى', 'More appliances'], list: [] };
+      cats.forEach(c => {
+        const k = roomOf(c);
+        (groups.find(g => g.key === k) || more).list.push(c);
+      });
+      if (more.list.length) groups.push(more);
+
+      const tile = c =>
+        '<a class="fnd-tile" href="?cat=' + encodeURIComponent(c.id) + '">' +
+          '<span class="fnd-tile__img">' + (thumb[String(c.id)]
+            ? '<img loading="lazy" src="' + esc(thumb[String(c.id)]) + '" alt="">' : '') + '</span>' +
+          '<span class="fnd-tile__name">' + esc(c.name) + '</span>' +
+          '<span class="fnd-tile__n">' + A.num(c.count) + ' ' + t('منتج', c.count === 1 ? 'product' : 'products') + '</span>' +
+        '</a>';
+
+      const room = g => {
+        if (!g.list.length) return '';
+        const total = g.list.reduce((s, c) => s + (Number(c.count) || 0), 0);
+        return '<section class="fnd-room fnd-room--' + g.key + '" aria-labelledby="fnd-h-' + g.key + '">' +
+          (g.img
+            ? '<div class="fnd-room__head"><img src="' + A.P(g.img) + '" alt="" loading="lazy">'
+            : '<div class="fnd-room__head fnd-room__head--plain">') +
+            '<div class="fnd-room__cap"><h3 id="fnd-h-' + g.key + '">' + esc(t(g.name[0], g.name[1])) + '</h3>' +
+            '<span>' + A.num(total) + t(' منتج فى ', ' products in ') + A.num(g.list.length) + t(' فئات', g.list.length === 1 ? ' category' : ' categories') + '</span></div>' +
+          '</div>' +
+          '<div class="fnd-room__tiles">' + g.list.map(tile).join('') + '</div>' +
+        '</section>';
+      };
+
       root.innerHTML =
-        '<div class="panel"><h2 class="panel__h">' + t('اختر الجهاز الذى تبحث عنه', 'Pick the appliance you are shopping for') + '</h2>' +
-        '<p class="panel__sub">' + t('سنسألك من ٣ إلى ٦ أسئلة بسيطة عن منزلك واستخدامك، ونرشّح ٣ خيارات مع سبب واضح لكل منها.',
-          'We will ask 3–6 simple questions about your home and how you use it, then suggest three options, each with a clear reason.') + '</p>' +
+        '<h2 class="fnd-pick__h">' + t('ما الجهاز الذى تبحث عنه؟', 'Which appliance are you shopping for?') + '</h2>' +
         (msg ? '<div class="note note--warn mt16">' + esc(msg) + '</div>' : '') +
-        '<div class="chips mt16">' + cats.map(c =>
-          '<a class="chip" href="?cat=' + c.id + '">' + esc(c.name) + ' <span class="muted">(' + A.num(c.count) + ')</span></a>').join('') +
-        '</div></div>';
+        '<div class="fnd-rooms">' + groups.map(room).join('') + '</div>';
     }
 
     function q_choice(q) {

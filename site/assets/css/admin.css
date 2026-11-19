@@ -30,7 +30,7 @@ a { color:var(--teal-ink); }
   background: radial-gradient(1200px 600px at 80% -10%, #d8ebe9 0, transparent 60%), var(--bg); }
 .auth__card { width: 100%; max-width: 420px; background: var(--card); border-radius: 20px; box-shadow: var(--shadow-lg); padding: 30px 28px 26px; }
 .auth__brand { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
-.auth__brand img { width: 44px; height: 44px; }
+.auth__brand img { width: 44px; height: 44px; object-fit: contain; }
 .auth__brand b { display: block; font-size: 17px; }
 .auth__brand span { font-size: 12px; color: var(--ink-soft); }
 .auth h1 { font-size: 20px; margin: 4px 0 6px; }
@@ -48,7 +48,7 @@ a { color:var(--teal-ink); }
 .shell { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }
 .side { background: #2E7E88; color:#fff; position: sticky; top: 0; height: 100vh; overflow: auto; padding: 16px 0 20px; display: flex; flex-direction: column; }
 .side__brand { display: flex; gap: 10px; align-items: center; padding: 2px 18px 16px; color: #fff; text-decoration: none; }
-.side__brand img { width: 34px; height: 34px; background: #fff; border-radius: 9px; padding: 3px; }
+.side__brand img { width: 34px; height: 34px; object-fit: contain; background: #fff; border-radius: 9px; padding: 3px; }
 .side__brand b { display: block; font-size: 15px; } .side__brand span { font-size: 11px; opacity: .65; }
 .side__grp { padding: 14px 18px 4px; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; opacity: .5; font-weight: 700; }
 .side__grp em { font-style: normal; display: inline-block; margin-inline-start: 6px; padding: 0 6px; border-radius: 6px; background: rgba(255,255,255,.16); letter-spacing: 0; text-transform: none; }

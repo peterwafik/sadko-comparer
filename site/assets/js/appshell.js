@@ -137,45 +137,44 @@
     const el = host || document.querySelector('[data-footer]');
     if (!el) return;
     const L = [
-      { h: t('صادكو', 'SADKO'), items: [
+      { k: 'about', h: t('صادكو', 'SADKO'), items: [
         [t('من نحن', 'About us'), P('about.html')],
         [t('تواصل معنا', 'Contact us'), P('contact.html')],
         [t('المعارض', 'Showrooms'), P('showrooms.html')],
         [t('حسابى', 'My account'), P('account.html')],
       ] },
-      { h: t('قبل الشراء', 'Before you buy'), items: [
+      { k: 'before', h: t('قبل الشراء', 'Before you buy'), items: [
         [t('ساعدنى أختار', 'Help me choose'), P('finder.html')],
         [t('دليلك للاختيار', 'Buying guides'), P('guides.html')],
         [t('قارن الأسعار', 'Compare prices'), P('compare.html')],
         [t('خطط التجهيز', 'Shopping plans'), P('plan.html')],
       ] },
-      { h: t('بعد الشراء', 'After you buy'), items: [
+      { k: 'after', h: t('بعد الشراء', 'After you buy'), items: [
         [t('أجهزتى والضمان', 'My appliances & warranty'), P('appliances.html')],
         [t('مركز خدمة العملاء', 'Customer care'), P('care.html')],
         [t('طلباتى', 'My orders'), P('orders.html')],
         [t('التوصيل والتركيب', 'Delivery & installation'), P('delivery.html')],
       ] },
-      { h: t('معلومات', 'Information'), items: [
+      { k: 'info', h: t('معلومات', 'Information'), items: [
         [t('الضمان والاسترجاع', 'Warranty & returns'), P('warranty.html')],
         [t('الخصوصية', 'Privacy'), P('privacy.html')],
         [t('شروط الاستخدام', 'Terms of use'), P('terms.html')],
       ] },
-    ].map(c => ({ h: c.h, items: c.items.filter(i => !(window.skFeature && window.skFeature.hidden(i[1]))) }));
+    ].map(c => ({ k: c.k, h: c.h, items: c.items.filter(i => !(window.skFeature && window.skFeature.hidden(i[1]))) }));
     el.className = 'foot';
     el.innerHTML =
       '<div class="foot__inner"><div class="foot__cols">' +
-      L.map(c => '<div><h4>' + esc(c.h) + '</h4><ul>' +
+      L.map(c => '<div class="foot__col foot__col--' + c.k + '"><h4>' + esc(c.h) + '</h4><ul>' +
         c.items.map(i => '<li><a href="' + i[1] + '">' + esc(i[0]) + '</a></li>').join('') +
         '</ul></div>').join('') +
       '<div class="foot__contact"><h4>' + t('اتصل بنا', 'Talk to us') + '</h4><ul>' +
         '<li><a href="tel:19140" dir="ltr">19140</a></li>' +
         '<li><a href="mailto:csupport@sadko-group.com" dir="ltr">csupport@sadko-group.com</a></li>' +
       '</ul>' + (window.skSocial ? window.skSocial() : '') +
-      '<p style="margin:14px 0 0;font-size:.82rem;opacity:.8;line-height:1.8">' +
-        t('مجموعة صادكو، من 1986، والموزّع الوحيد لكريازى.', 'SADKO Group, since 1986, sole distributor of Kiriazi.') + '</p></div>' +
+      '<p class="foot__tag">' +
+        esc(window.skFootTag ? window.skFootTag() : t('مجموعة صادكو، منذ 1986، والموزّع الوحيد لكريازى.', 'SADKO Group, since 1986, sole distributor of Kiriazi.')) + '</p></div>' +
       '</div><p class="foot__legal">' +
-      (window.skLegal ? esc(window.skLegal()) : '') +
-      '<br>© ' + t('صادكو جروب', 'SADKO Group') + ' 2026</p></div>';
+      (window.skLegalHtml ? window.skLegalHtml() : '© ' + t('صادكو جروب', 'SADKO Group') + ' 2026') + '</p></div>';
   }
 
   /* Small helper: render an "empty state" block. */

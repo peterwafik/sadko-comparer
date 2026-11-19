@@ -63,6 +63,16 @@ const MIGRATIONS = [{
   ALTER TABLE admin_users ADD COLUMN role TEXT NOT NULL DEFAULT 'admin';
   ALTER TABLE admin_users ADD COLUMN perms_json TEXT;
   `,
+}, {
+  /* Several masters (2026-11-20). owner = the one master nobody else can
+     change; the master who existed before becomes it. disabled = cannot sign
+     in, kept in the list so the account can be switched back on. */
+  id: 3, name: 'owner and disabled',
+  sql: `
+  ALTER TABLE admin_users ADD COLUMN owner INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE admin_users ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0;
+  UPDATE admin_users SET owner = 1 WHERE role = 'master';
+  `,
 }];
 
 /* ---- base32 (RFC 4648), the alphabet every authenticator app reads ---- */
@@ -175,8 +185,10 @@ export async function openAdminAuth(file, { secret = process.env.SADKO_ADMIN_SEC
         totp_secret=NULL, totp_pending=NULL, totp_on=0, last_totp_step=0, failed=0, locked_until=0,
         perms_json=COALESCE(excluded.perms_json, admin_users.perms_json)`),
     setPerms: db.prepare('UPDATE admin_users SET perms_json = ? WHERE email = ?'),
-    demoteAll: db.prepare("UPDATE admin_users SET role = 'admin' WHERE role = 'master'"),
-    promote: db.prepare("UPDATE admin_users SET role = 'master' WHERE email = ?"),
+    unownAll: db.prepare('UPDATE admin_users SET owner = 0 WHERE owner = 1'),
+    makeOwner: db.prepare("UPDATE admin_users SET owner = 1, role = 'master', disabled = 0 WHERE email = ?"),
+    setRole: db.prepare('UPDATE admin_users SET role = ? WHERE email = ?'),
+    setDisabled: db.prepare('UPDATE admin_users SET disabled = ? WHERE email = ?'),
     del: db.prepare('DELETE FROM admin_users WHERE email = ?'),
     fail: db.prepare('UPDATE admin_users SET failed = ?, locked_until = ? WHERE email = ?'),
     okLogin: db.prepare('UPDATE admin_users SET failed = 0, locked_until = 0 WHERE email = ?'),
@@ -217,13 +229,14 @@ export async function openAdminAuth(file, { secret = process.env.SADKO_ADMIN_SEC
 
   return {
     /* by: the inviting admin's email, or 'operator' (the CLI, holding
-       SADKO_ADMIN_SECRET). Only the operator may reset the master: that is
-       the way back in if the owner is ever locked out. */
+       SADKO_ADMIN_SECRET). Only the operator may reset the owner: that is
+       the way back in if the owner is ever locked out. Who may re-invite
+       which other account is decided by the route (admin-perms canManage). */
     async invite(rawEmail, by, { perms } = {}) {
       const email = normEmail(rawEmail);
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'bad-email' };
       const existing = await q.get.get(email);
-      if (existing && existing.role === 'master' && by !== 'operator') return { error: 'master' };
+      if (existing && existing.owner && by !== 'operator') return { error: 'owner' };
       const pw = tempPassword();
       const salt = randomBytes(16).toString('hex');
       await q.upsert.run(email, salt, hashPw(pw, salt), now() + TEMP_TTL_MS, new Date(now()).toISOString(), by || null,
@@ -238,6 +251,7 @@ export async function openAdminAuth(file, { secret = process.env.SADKO_ADMIN_SEC
       if (!user) { hashPw(password, 'x'.repeat(32)); return { error: 'bad-credentials' }; }   // same cost either way
       if (user.locked_until > now()) return { error: 'locked', until: new Date(user.locked_until).toISOString() };
       if (!pwMatches(password, user.salt, user.hash)) { await countFailure(user); return { error: 'bad-credentials' }; }
+      if (user.disabled) return { error: 'disabled' };
       if (user.must_reset && user.temp_expires && user.temp_expires < now()) return { error: 'expired' };
       await q.okLogin.run(email);
       await q.sGc.run(now());
@@ -250,8 +264,8 @@ export async function openAdminAuth(file, { secret = process.env.SADKO_ADMIN_SEC
       const row = await liveSession(token);
       if (!row) return null;
       const user = await q.get.get(row.email);
-      if (!user) return null;
-      return { email: row.email, stage: row.stage, role: user.role || 'admin', perms: permsOf(user) };
+      if (!user || user.disabled) return null;
+      return { email: row.email, stage: row.stage, role: user.role || 'admin', owner: !!user.owner, perms: permsOf(user) };
     },
 
     async resetPassword(token, password) {
@@ -308,29 +322,59 @@ export async function openAdminAuth(file, { secret = process.env.SADKO_ADMIN_SEC
       return (await q.all.all()).map(u => ({
         email: u.email, createdAt: u.created_at, createdBy: u.created_by || null,
         lastLoginAt: u.last_login_at || null, setupDone: !u.must_reset && !!u.totp_on,
-        locked: u.locked_until > now(), role: u.role || 'admin', perms: permsOf(u),
+        locked: u.locked_until > now(), role: u.role || 'admin', owner: !!u.owner, disabled: !!u.disabled,
+        perms: permsOf(u),
       }));
+    },
+    /* The facts canManage needs about one account, or null. */
+    async info(rawEmail) {
+      const u = await q.get.get(normEmail(rawEmail));
+      return u ? { email: u.email, role: u.role || 'admin', owner: !!u.owner, disabled: !!u.disabled, createdBy: u.created_by || null } : null;
     },
     async remove(rawEmail) {
       const email = normEmail(rawEmail);
       const user = await q.get.get(email);
-      if (user && user.role === 'master') return { error: 'master' };
+      if (user && user.owner) return { error: 'owner' };
       await db.batch([q.del.bind(email), q.sDelUser.bind(email)]);
       return { ok: true };
     },
+    /* A master has every section already, so access is set on admins only. */
     async setPerms(rawEmail, perms) {
       const email = normEmail(rawEmail);
       const user = await q.get.get(email);
       if (!user) return { error: 'not-found' };
+      if (user.owner) return { error: 'owner' };
       if (user.role === 'master') return { error: 'master' };
       await q.setPerms.run(JSON.stringify(cleanPerms(perms)), email);
       return { ok: true, perms: cleanPerms(perms) };
     },
-    /* One master at a time. Only the operator CLI calls this. */
-    async setMaster(rawEmail) {
+    /* Make an account a master, or an admin again. Never the owner. */
+    async setRole(rawEmail, role) {
+      const email = normEmail(rawEmail);
+      if (role !== 'master' && role !== 'admin') return { error: 'bad-role' };
+      const user = await q.get.get(email);
+      if (!user) return { error: 'not-found' };
+      if (user.owner) return { error: 'owner' };
+      await q.setRole.run(role, email);
+      return { ok: true, role };
+    },
+    /* Switch an account off (it cannot sign in, its sessions end) or back on. */
+    async setDisabled(rawEmail, off) {
+      const email = normEmail(rawEmail);
+      const user = await q.get.get(email);
+      if (!user) return { error: 'not-found' };
+      if (user.owner) return { error: 'owner' };
+      if (off) await db.batch([q.setDisabled.bind(1, email), q.sDelUser.bind(email)]);
+      else await q.setDisabled.run(0, email);
+      return { ok: true, disabled: !!off };
+    },
+    /* Make an account the OWNER (a master nobody else can change). Only the
+       operator CLI calls this: it is how ownership moves, or how the owner
+       gets back in. The previous owner stays a master. */
+    async setOwner(rawEmail) {
       const email = normEmail(rawEmail);
       if (!(await q.get.get(email))) return { error: 'not-found' };
-      await db.batch([q.demoteAll.bind(), q.promote.bind(email)]);
+      await db.batch([q.unownAll.bind(), q.makeOwner.bind(email)]);
       return { ok: true };
     },
     count: async () => (await q.all.all()).length,

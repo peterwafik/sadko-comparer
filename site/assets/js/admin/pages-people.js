@@ -52,10 +52,13 @@
         : '<p class="muted">' + t('لا طلبات.', 'No orders.') + '</p>');
   }
 
-  /* =================== admins (the master's alone) ===================
-     The master account cannot be removed, restricted or re-invited here; the
-     server refuses it too. Each other admin gets, per section, no access,
-     view only, or edit. */
+  /* =================== admins (masters only) ===================
+     The OWNER (the account the site belongs to) cannot be changed by anyone
+     here. The owner manages every other account and alone makes or removes a
+     master; any other master manages only the accounts they created. The
+     server enforces all of it (admin-perms canManage) and tells the page, per
+     account, what this admin may do. Each admin gets, per section, no access,
+     view only, or edit; a master has every section. */
   const SECTION_LABELS = {
     scenes: ['مشاهد الصفحة الرئيسية', 'Home scenes'], ads: ['الإعلانات', 'Ads'], shop: ['صفحة المتجر', 'Shop page'],
     guides: ['دليلك للاختيار', 'Buying guides'], finder: ['أسئلة مساعد الاختيار', 'Finder questions'], site: ['شريط الموقع والخط الساخن', 'Site bar & hotline'],
@@ -93,8 +96,8 @@
 
   A.page('admins', {
     group: 'people', icon: 'shield', label: ['المسؤولون', 'Admins'], source: 'site', perm: 'master',
-    sub: ['أنت المسؤول الرئيسى: تدعو المسؤولين، وتحدد ما يراه ويعدله كل منهم، وتحذفهم. لا يستطيع أحد تعديل حسابك.',
-          'You are the master admin: you invite admins, decide what each can see and change, and remove them. No one can change your account.'],
+    sub: ['تدعو المسؤولين، وتحدد ما يراه ويعدله كل منهم، وتعطّلهم أو تحذفهم. حساب المالك محمى: لا يستطيع أحد غيره تعديله.',
+          'Invite admins, decide what each can see and change, and disable or remove them. The owner account is protected: no one else can change it.'],
     async render(el, ctx) {
       const add = document.createElement('button');
       add.className = 'btn'; add.textContent = '+ ' + t('دعوة مسؤول', 'Invite an admin');
@@ -106,22 +109,40 @@
       // server still knows the section, so restoring the page needs no migration.
       const sections = (r.sections || []).filter(s => s !== 'guides');
       add.onclick = () => invite('', sections);
+      const roleChip = a => a.owner ? '<span class="chip chip--blue">' + t('المالك', 'Owner') + '</span>'
+        : a.role === 'master' ? '<span class="chip chip--blue">' + t('مسؤول رئيسى', 'Master') + '</span>'
+        : '<span class="chip">' + t('مسؤول', 'Admin') + '</span>';
+      const status = a => a.disabled ? '<span class="chip chip--bad">' + t('معطّل', 'Disabled') + '</span>'
+        : a.locked ? '<span class="chip chip--bad">' + t('موقوف مؤقتاً', 'Locked') + '</span>'
+        : a.setupDone ? '<span class="chip chip--ok">' + t('مفعّل', 'Active') + '</span>'
+        : '<span class="chip chip--warn">' + t('لم يُكمل الإعداد', 'Setup pending') + '</span>';
+      const actions = a => {
+        if (a.owner) return '<span class="small muted">' + t('محمى', 'Protected') + '</span>';
+        if (!a.canManage) return '<span class="small muted">' + (a.email === r.me ? '' : t('ليس من حساباتك', 'Not yours')) + '</span>';
+        const e = esc(a.email);
+        return (a.role !== 'master' ? '<button class="btn btn--ghost btn--sm" data-access="' + e + '">' + I.shield + t('الصلاحيات', 'Access') + '</button> ' : '') +
+          (r.canSetRole ? '<button class="btn btn--ghost btn--sm" data-role="' + e + '" data-to="' + (a.role === 'master' ? 'admin' : 'master') + '">' +
+            (a.role === 'master' ? t('إلغاء المسؤول الرئيسى', 'Make admin') : t('تعيين مسؤولاً رئيسياً', 'Make master')) + '</button> ' : '') +
+          '<button class="btn btn--ghost btn--sm" data-off="' + e + '" data-to="' + (a.disabled ? '0' : '1') + '">' + (a.disabled ? t('تفعيل', 'Enable') : t('تعطيل', 'Disable')) + '</button> ' +
+          '<button class="btn btn--ghost btn--sm" data-reset="' + e + '">' + t('إعادة دعوة', 'Re-invite') + '</button> ' +
+          '<button class="btn btn--ghost btn--bad btn--sm" data-del="' + e + '" title="' + t('حذف', 'Remove') + '">' + I.trash + '</button>';
+      };
       el.innerHTML = '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>' + t('البريد', 'Email') + '</th><th>' + t('الدور', 'Role') + '</th><th>' +
         t('الصلاحيات', 'Access') + '</th><th>' + t('الحالة', 'Status') + '</th><th>' + t('آخر دخول', 'Last sign-in') + '</th><th></th></tr></thead><tbody>' +
-        r.admins.map(a => {
-          const master = a.role === 'master';
-          return '<tr><td class="ltr"><b>' + esc(a.email) + '</b>' + (a.email === r.me ? ' <span class="chip chip--teal">' + t('أنت', 'You') + '</span>' : '') + '</td>' +
-            '<td>' + (master ? '<span class="chip chip--blue">' + t('المسؤول الرئيسى', 'Master') + '</span>' : '<span class="chip">' + t('مسؤول', 'Admin') + '</span>') + '</td>' +
-            '<td>' + (master ? '<span class="chip chip--ok">' + t('كل شىء', 'Everything') + '</span>' : accessSummary(a.perms, sections)) + '</td>' +
-            '<td>' + (a.locked ? '<span class="chip chip--bad">' + t('موقوف مؤقتاً', 'Locked') + '</span>' : a.setupDone ? '<span class="chip chip--ok">' + t('مفعّل', 'Active') + '</span>' : '<span class="chip chip--warn">' + t('لم يُكمل الإعداد', 'Setup pending') + '</span>') + '</td>' +
-            '<td class="small">' + esc(A.date(a.lastLoginAt, true)) + '</td>' +
-            '<td style="white-space:nowrap">' + (master ? '<span class="small muted">' + t('محمى', 'Protected') + '</span>' :
-              '<button class="btn btn--ghost btn--sm" data-access="' + esc(a.email) + '">' + I.shield + t('الصلاحيات', 'Access') + '</button> ' +
-              '<button class="btn btn--ghost btn--sm" data-reset="' + esc(a.email) + '">' + t('إعادة دعوة', 'Re-invite') + '</button> ' +
-              '<button class="btn btn--ghost btn--bad btn--sm" data-del="' + esc(a.email) + '" title="' + t('حذف', 'Remove') + '">' + I.trash + '</button>') + '</td></tr>';
-        }).join('') + '</tbody></table></div>' +
-        '<p class="small muted" style="margin-top:10px">' + t('إعادة الدعوة تصنع كلمة مرور مؤقتة جديدة وتلغى تطبيق المصادقة القديم، وتحتفظ بالصلاحيات. «عرض فقط» يعنى أن المسؤول يرى القسم ولا يغير فيه شيئاً.',
-          'Re-inviting makes a new temporary password and clears the old authenticator, keeping the access. "View only" means the admin sees the section but cannot change anything in it.') + '</p>';
+        r.admins.map(a => '<tr><td class="ltr"><b>' + esc(a.email) + '</b>' + (a.email === r.me ? ' <span class="chip chip--teal">' + t('أنت', 'You') + '</span>' : '') +
+            (a.createdBy && a.createdBy !== 'operator' && !a.owner ? '<div class="small muted">' + t('أنشأه ', 'Created by ') + esc(a.createdBy) + '</div>' : '') + '</td>' +
+          '<td>' + roleChip(a) + '</td>' +
+          '<td>' + (a.role === 'master' ? '<span class="chip chip--ok">' + t('كل شىء', 'Everything') + '</span>' : accessSummary(a.perms, sections)) + '</td>' +
+          '<td>' + status(a) + '</td>' +
+          '<td class="small">' + esc(A.date(a.lastLoginAt, true)) + '</td>' +
+          '<td style="white-space:nowrap">' + actions(a) + '</td></tr>').join('') + '</tbody></table></div>' +
+        '<p class="small muted" style="margin-top:10px">' + (r.owner
+          ? t('أنت المالك: تدير كل الحسابات، وتعيّن المسؤولين الرئيسيين. المسؤول الرئيسى يدير الحسابات التى أنشأها فقط، ولا يستطيع تعديل حسابك.',
+              'You are the owner: you manage every account and decide who is a master. A master manages only the accounts they created, and cannot change yours.')
+          : t('أنت مسؤول رئيسى: تدير الحسابات التى أنشأتها. حساب المالك والحسابات الأخرى لا يمكنك تعديلها.',
+              'You are a master: you manage the accounts you created. The owner account and other accounts are not yours to change.')) + ' ' +
+        t('التعطيل يمنع الدخول وينهى الجلسات المفتوحة، ويمكن التفعيل لاحقاً. إعادة الدعوة تصنع كلمة مرور مؤقتة جديدة وتحتفظ بالصلاحيات.',
+          'Disabling blocks sign-in and ends open sessions; it can be switched back on. Re-inviting makes a new temporary password and keeps the access.') + '</p>';
       el.querySelectorAll('[data-access]').forEach(b => {
         b.onclick = () => {
           const a = r.admins.find(x => x.email === b.dataset.access);
@@ -134,6 +155,26 @@
             } }],
           });
           wirePresets(m.el, sections);
+        };
+      });
+      el.querySelectorAll('[data-role]').forEach(b => {
+        b.onclick = async () => {
+          const toMaster = b.dataset.to === 'master';
+          const q = toMaster
+            ? t('تعيين هذا الحساب مسؤولاً رئيسياً؟ سيرى كل الأقسام، ويستطيع دعوة مسؤولين وإدارة الحسابات التى ينشئها. لن يستطيع تعديل حسابك.',
+                'Make this account a master? They will see every section, and can invite admins and manage the accounts they create. They cannot change your account.')
+            : t('إلغاء المسؤول الرئيسى وجعله مسؤولاً عادياً؟ ستحدد صلاحياته بعد ذلك.', 'Turn this master back into an admin? You then set their access.');
+          if (!(await A.confirm(q, toMaster ? t('تعيين', 'Make master') : t('إلغاء', 'Make admin')))) return;
+          if (A.report(await A.api('PUT', 'admins/' + encodeURIComponent(b.dataset.role) + '/role', { role: b.dataset.to }), t('تم الحفظ.', 'Saved.'))) A.rerender();
+        };
+      });
+      el.querySelectorAll('[data-off]').forEach(b => {
+        b.onclick = async () => {
+          const off = b.dataset.to === '1';
+          if (off && !(await A.confirm(t('تعطيل هذا الحساب؟ لن يستطيع الدخول، وتنتهى جلساته المفتوحة الآن. يمكنك تفعيله لاحقاً.',
+            'Disable this account? They cannot sign in, and their open sessions end now. You can enable it again later.'), t('تعطيل', 'Disable'), true))) return;
+          if (A.report(await A.api('PUT', 'admins/' + encodeURIComponent(b.dataset.off) + '/disabled', { disabled: off }),
+            off ? t('تم التعطيل.', 'Disabled.') : t('تم التفعيل.', 'Enabled.'))) A.rerender();
         };
       });
       el.querySelectorAll('[data-reset]').forEach(b => { b.onclick = () => invite(b.dataset.reset, sections); });

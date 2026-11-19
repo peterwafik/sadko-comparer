@@ -1,9 +1,10 @@
 /* ============================================================================
    Who may do what in the admin portal.
 
-   One MASTER account (the owner) can do everything, and alone manages the
-   other admins: invites, removals, and each admin's access. Every other admin
-   has, per section, 'view' or 'edit' (absent means no access). The server
+   A MASTER can do everything and manages admins (invites, removals, access);
+   the OWNER is the one master nobody else can change (see canManage below).
+   Every other admin has, per section, 'view' or 'edit' (absent means no
+   access). The server
    checks every /api/admin request against this; the portal only hides what
    the server would refuse anyway.
 
@@ -47,6 +48,24 @@ export function sectionOf(rest, method = 'GET') {
   if (r === 'audit') return 'activity';
   return 'master';
 }
+
+/* Who may manage whom (2026-11-20). There can be several masters, but one of
+   them is the OWNER: the account the site belongs to.
+     · nobody manages their own account from the portal;
+     · nobody but the operator CLI can touch the owner;
+     · the owner manages every other account, masters included;
+     · any other master manages only the accounts they created.
+   actor / target: { email, role, owner, createdBy }. */
+export function canManage(actor, target) {
+  if (!actor || !target || !actor.email || !target.email) return false;
+  if (actor.email === target.email) return false;
+  if (target.owner) return false;
+  if (actor.owner) return true;
+  if (actor.role !== 'master') return false;
+  return !!target.createdBy && target.createdBy === actor.email;
+}
+/* Only the owner turns an account into a master, or back into an admin. */
+export const canSetRole = actor => !!(actor && actor.owner);
 
 export function allowed(role, perms, section, write) {
   if (role === 'master') return true;

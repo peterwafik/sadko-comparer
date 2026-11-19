@@ -161,7 +161,7 @@ test('the list never carries secrets; removing an admin ends their sessions', as
   const { auth, token } = await enrolled();
   const list = await auth.list();
   assert.equal(list.length, 1);
-  assert.deepEqual(Object.keys(list[0]).sort(), ['createdAt', 'createdBy', 'email', 'lastLoginAt', 'locked', 'perms', 'role', 'setupDone'].sort());
+  assert.deepEqual(Object.keys(list[0]).sort(), ['createdAt', 'createdBy', 'disabled', 'email', 'lastLoginAt', 'locked', 'owner', 'perms', 'role', 'setupDone'].sort());
   await auth.remove('peter.w.gamil@gmail.com');
   assert.equal(await auth.session(token), null);
   assert.equal((await auth.list()).length, 0);
@@ -191,33 +191,71 @@ test('access is set per admin, and a re-invite keeps it', async () => {
   assert.deepEqual((await auth.list()).find(x => x.email === 'a@sadko.test').perms, { orders: 'edit', coupons: 'view' });
 });
 
-test('there is one master; making another demotes the first', async () => {
+test('there is one owner; moving ownership keeps the old owner a master', async () => {
   const { auth } = await fresh();
   await auth.invite('a@sadko.test', 'cli'); await auth.invite('b@sadko.test', 'cli');
-  assert.equal((await auth.setMaster('a@sadko.test')).ok, true);
-  await auth.setMaster('b@sadko.test');
-  const roles = Object.fromEntries((await auth.list()).map(x => [x.email, x.role]));
-  assert.deepEqual(roles, { 'a@sadko.test': 'admin', 'b@sadko.test': 'master' });
-  assert.equal((await auth.setMaster('nobody@x.y')).error, 'not-found');
+  assert.equal((await auth.setOwner('a@sadko.test')).ok, true);
+  await auth.setOwner('b@sadko.test');
+  const by = Object.fromEntries((await auth.list()).map(x => [x.email, [x.role, x.owner]]));
+  assert.deepEqual(by, { 'a@sadko.test': ['master', false], 'b@sadko.test': ['master', true] });
+  assert.equal((await auth.setOwner('nobody@x.y')).error, 'not-found');
 });
 
-test('the master cannot be removed, restricted or re-invited from the portal', async () => {
+test('the owner cannot be removed, restricted, disabled, demoted or re-invited from the portal', async () => {
   const { auth } = await enrolled();
-  await auth.setMaster('peter.w.gamil@gmail.com');
-  assert.equal((await auth.remove('peter.w.gamil@gmail.com')).error, 'master');
-  assert.equal((await auth.setPerms('peter.w.gamil@gmail.com', {})).error, 'master');
-  assert.equal((await auth.invite('peter.w.gamil@gmail.com', 'someone@x.y')).error, 'master');
+  await auth.setOwner('peter.w.gamil@gmail.com');
+  assert.equal((await auth.remove('peter.w.gamil@gmail.com')).error, 'owner');
+  assert.equal((await auth.setPerms('peter.w.gamil@gmail.com', {})).error, 'owner');
+  assert.equal((await auth.setRole('peter.w.gamil@gmail.com', 'admin')).error, 'owner');
+  assert.equal((await auth.setDisabled('peter.w.gamil@gmail.com', true)).error, 'owner');
+  assert.equal((await auth.invite('peter.w.gamil@gmail.com', 'someone@x.y')).error, 'owner');
   assert.equal((await auth.list()).length, 1, 'still there');
   /* the operator (SADKO_ADMIN_SECRET) can still reset it: the way back in */
   const r = await auth.invite('peter.w.gamil@gmail.com', 'operator');
   assert.ok(r.tempPassword);
-  assert.equal((await auth.list())[0].role, 'master', 'a reset keeps the role');
+  const me = (await auth.list())[0];
+  assert.deepEqual([me.role, me.owner], ['master', true], 'a reset keeps the role');
+});
+
+test('several masters: the owner makes one, and turns them back into an admin', async () => {
+  const { auth } = await fresh();
+  await auth.invite('owner@sadko.test', 'cli'); await auth.setOwner('owner@sadko.test');
+  await auth.invite('marcos@sadko.test', 'owner@sadko.test', { perms: { orders: 'view' } });
+  assert.deepEqual(await auth.setRole('marcos@sadko.test', 'master'), { ok: true, role: 'master' });
+  const roles = Object.fromEntries((await auth.list()).map(x => [x.email, x.role]));
+  assert.deepEqual(roles, { 'owner@sadko.test': 'master', 'marcos@sadko.test': 'master' });
+  assert.equal((await auth.setPerms('marcos@sadko.test', {})).error, 'master', 'a master already has every section');
+  await auth.setRole('marcos@sadko.test', 'admin');
+  assert.deepEqual((await auth.list()).find(x => x.email === 'marcos@sadko.test').perms, { orders: 'view' }, 'back to the access they had');
+  assert.equal((await auth.setRole('marcos@sadko.test', 'god')).error, 'bad-role');
+});
+
+test('a disabled account cannot sign in, loses its sessions, and can be switched back on', async () => {
+  const { auth, token } = await enrolled();
+  assert.deepEqual(await auth.setDisabled('peter.w.gamil@gmail.com', true), { ok: true, disabled: true });
+  assert.equal(await auth.session(token), null, 'the open session ends');
+  assert.equal((await auth.login('peter.w.gamil@gmail.com', 'Nile-Breeze-4471')).error, 'disabled');
+  assert.equal((await auth.list())[0].disabled, true);
+  await auth.setDisabled('peter.w.gamil@gmail.com', false);
+  assert.equal((await auth.login('peter.w.gamil@gmail.com', 'Nile-Breeze-4471')).stage, 'totp');
+});
+
+test('the info canManage needs, including who created the account', async () => {
+  const { auth } = await fresh();
+  await auth.invite('m@sadko.test', 'cli'); await auth.setOwner('m@sadko.test');
+  await auth.invite('kid@sadko.test', 'm@sadko.test');
+  assert.deepEqual(await auth.info('KID@sadko.test'), { email: 'kid@sadko.test', role: 'admin', owner: false, disabled: false, createdBy: 'm@sadko.test' });
+  assert.equal(await auth.info('nobody@x.y'), null);
+  /* a later re-invite keeps the original creator */
+  await auth.invite('kid@sadko.test', 'operator');
+  assert.equal((await auth.info('kid@sadko.test')).createdBy, 'm@sadko.test');
 });
 
 test('a session carries the role and the access', async () => {
   const { auth, token } = await enrolled();
   await auth.setPerms('peter.w.gamil@gmail.com', { products: 'view' });
   assert.deepEqual((await auth.session(token)).perms, { products: 'view' });
-  await auth.setMaster('peter.w.gamil@gmail.com');
-  assert.equal((await auth.session(token)).role, 'master');
+  await auth.setOwner('peter.w.gamil@gmail.com');
+  const s = await auth.session(token);
+  assert.deepEqual([s.role, s.owner], ['master', true]);
 });

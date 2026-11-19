@@ -75,6 +75,8 @@
     'ecwid.ad.create': ['إعلان جديد', 'Ad added'], 'ecwid.ad.edit': ['تعديل إعلان', 'Ad edited'], 'ecwid.ad.move': ['ترتيب إعلان', 'Ad moved'],
     'ecwid.ad.delete': ['حذف إعلان', 'Ad deleted'], 'content.save': ['حفظ محتوى', 'Content saved'], 'setting.set': ['إعداد', 'Setting'],
     'admin.invite': ['دعوة مسؤول', 'Admin invited'], 'admin.remove': ['حذف مسؤول', 'Admin removed'], 'admin.perms': ['صلاحيات مسؤول', 'Admin access changed'], 'admin.master': ['تعيين المسؤول الرئيسى', 'Master admin set'],
+    'admin.owner': ['تعيين المالك', 'Owner set'], 'admin.role': ['تغيير دور مسؤول', 'Admin role changed'],
+    'admin.disable': ['تعطيل مسؤول', 'Admin disabled'], 'admin.enable': ['تفعيل مسؤول', 'Admin enabled'],
     'ecwid.rail.add': ['إضافة لشريط', 'Added to a rail'], 'ecwid.rail.remove': ['إخراج من شريط', 'Removed from a rail'], 'ecwid.category.image': ['صورة فئة', 'Category picture'], 'ecwid.sync': ['مزامنة', 'Sync'],
     'leftovers.discard': ['حذف تعديلات قديمة', 'Old edits discarded'], 'ecwid.order.retry': ['إعادة إرسال طلب', 'Order resent'],
   };

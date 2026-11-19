@@ -1,7 +1,7 @@
 // site/engine/admin-perms.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SECTIONS, FULL, cleanPerms, sectionOf, allowed } from './admin-perms.mjs';
+import { SECTIONS, FULL, cleanPerms, sectionOf, allowed, canManage, canSetRole } from './admin-perms.mjs';
 
 test('the sections are the portal pages an admin can be given', () => {
   assert.deepEqual(SECTIONS, ['scenes', 'ads', 'shop', 'guides', 'finder', 'site', 'orders', 'products', 'coupons',
@@ -65,6 +65,31 @@ test('the master can do everything', () => {
   for (const s of SECTIONS.concat(['master', 'any'])) assert.equal(allowed('master', {}, s, true), true);
 });
 
+/* ---- who manages whom (owner > masters > admins) ---- */
+const OWNER = { email: 'owner@sadko.test', role: 'master', owner: true };
+const MARCOS = { email: 'marcos@sadko.test', role: 'master', owner: false, createdBy: 'owner@sadko.test' };
+const HIS = { email: 'his@sadko.test', role: 'admin', owner: false, createdBy: 'marcos@sadko.test' };
+const OTHER = { email: 'other@sadko.test', role: 'admin', owner: false, createdBy: 'owner@sadko.test' };
+const ADMIN = { email: 'a@sadko.test', role: 'admin', owner: false, createdBy: 'owner@sadko.test' };
+
+test('the owner manages every other account, masters included, but not their own', () => {
+  for (const t of [MARCOS, HIS, OTHER]) assert.equal(canManage(OWNER, t), true, t.email);
+  assert.equal(canManage(OWNER, OWNER), false);
+});
+test('a master manages only the accounts they created, and never the owner', () => {
+  assert.equal(canManage(MARCOS, HIS), true);
+  assert.equal(canManage(MARCOS, OTHER), false);
+  assert.equal(canManage(MARCOS, OWNER), false);
+  assert.equal(canManage(MARCOS, MARCOS), false);
+});
+test('an admin manages nobody; only the owner decides who is a master', () => {
+  for (const t of [OWNER, MARCOS, HIS, OTHER]) assert.equal(canManage(ADMIN, t), false);
+  assert.equal(canSetRole(OWNER), true);
+  assert.equal(canSetRole(MARCOS), false);
+  assert.equal(canSetRole(ADMIN), false);
+  assert.equal(canManage(null, HIS), false);
+});
+
 /* ---- wiring ---- */
 import { readFileSync } from 'node:fs';
 const SRV = readFileSync(new URL('../compare-server.mjs', import.meta.url), 'utf8');
@@ -80,12 +105,19 @@ test('every admin route is checked against the admin\'s access before it runs', 
   assert.ok(gate < block.indexOf("const rest = u.pathname.slice('/api/admin/'.length)"), 'and before any route reads the path');
 });
 
-test('only the operator or the master can invite; only the operator can set the master', () => {
+test('only the operator or a master can invite, over accounts they manage; only the operator sets the owner', () => {
   const inv = SRV.slice(SRV.indexOf("if (step === 'invite') {"), SRV.indexOf("if (step === 'master') {"));
   assert.match(inv, /s\.role === 'master'/);
   assert.match(inv, /bearerIsAdminSecret\(req\) \? 'operator'/);
+  assert.match(inv, /if \(target && !canManage\(/);
   const mst = SRV.slice(SRV.indexOf("if (step === 'master') {"), SRV.indexOf("if (step === 'login') {"));
   assert.match(mst, /if \(!bearerIsAdminSecret\(req\)\) return json\(403/);
+  assert.match(mst, /A\.setOwner\(/);
+  /* every change to one admin account goes through canManage; master <-> admin is the owner's alone */
+  const adm = SRV.slice(SRV.indexOf("if (seg[0] === 'admins') {"), SRV.indexOf('/* ------- the shop page'));
+  assert.match(adm, /if \(who && !canManage\(self, target\)\)/);
+  assert.ok(adm.indexOf('if (who && !canManage(self, target))') < adm.indexOf("req.method === 'DELETE'"), 'checked before any change');
+  assert.match(adm, /seg\[2\] === 'role'[^]*?if \(!canSetRole\(self\)\)/);
 });
 
 test('the dashboard leaves out what an admin may not view', () => {

@@ -87,7 +87,7 @@ import { mkdir } from 'node:fs/promises';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import QRCode from 'qrcode';
 import { openAdminAuth } from './engine/admin-auth.mjs';
-import { SECTIONS, sectionOf, allowed } from './engine/admin-perms.mjs';
+import { SECTIONS, sectionOf, allowed, canManage, canSetRole } from './engine/admin-perms.mjs';
 import { cleanLayout, defaultLayout, pinOrder, publicLayout } from './engine/shop-layout.mjs';
 import { createRequire } from 'node:module';
 import { productPatch, couponPayload, adDescription, adSku, adName, imageSize, shapeProblem, AD_SHAPES,
@@ -3225,6 +3225,7 @@ export async function handle(req, res) {
       'bad-credentials': ['البريد أو كلمة المرور غير صحيحة.', 'Wrong email or password.'],
       locked: ['تم إيقاف الحساب مؤقتاً بعد محاولات خاطئة. حاول بعد ١٥ دقيقة.', 'Too many wrong attempts. Try again in 15 minutes.'],
       expired: ['انتهت صلاحية كلمة المرور المؤقتة. اطلب دعوة جديدة.', 'The temporary password has expired. Ask for a new invite.'],
+      disabled: ['هذا الحساب معطّل. تواصل مع المسؤول الرئيسى.', 'This account is disabled. Contact the master admin.'],
       'bad-code': ['الكود غير صحيح. اكتب الكود الحالى من التطبيق.', 'That code is not right. Enter the current code from the app.'],
       'no-session': ['انتهت الجلسة. سجّل الدخول من جديد.', 'Your session ended. Please sign in again.'],
       'wrong-stage': ['انتهت الجلسة. سجّل الدخول من جديد.', 'Your session ended. Please sign in again.'],
@@ -3259,14 +3260,22 @@ export async function handle(req, res) {
        with SADKO_ADMIN_SECRET (tools/admin-invite.mjs), which is how the
        FIRST admin exists. The temporary password is in this response only. */
     if (step === 'invite') {
-      /* The operator (SADKO_ADMIN_SECRET), or the MASTER admin. No other
-         admin may invite, so no one can hand out more access than they have. */
+      /* The operator (SADKO_ADMIN_SECRET), or a MASTER admin. No other admin
+         may invite, so no one can hand out more access than they have. A
+         master re-invites only an account they may manage (admin-perms
+         canManage): never the owner, and for a master who is not the owner,
+         only the accounts they created. */
       const s = await adminSession(req);
       const by = bearerIsAdminSecret(req) ? 'operator' : (s && s.stage === 'full' && s.role === 'master' ? s.email : null);
-      if (!by) return json(403, { error: 'forbidden', message: lang === 'en' ? 'Only the master admin can invite.' : 'المسؤول الرئيسى فقط يمكنه الدعوة.' });
+      if (!by) return json(403, { error: 'forbidden', message: lang === 'en' ? 'Only a master admin can invite.' : 'المسؤول الرئيسى فقط يمكنه الدعوة.' });
+      if (by !== 'operator') {
+        const target = await A.info(b.email);
+        if (target && !canManage({ email: s.email, role: s.role, owner: s.owner }, target))
+          return json(403, { error: 'not-yours', message: lang === 'en' ? 'You cannot change this account.' : 'لا يمكنك تعديل هذا الحساب.' });
+      }
       const r = await A.invite(b.email, by, { perms: b.perms || null });
-      if (r.error) return json(400, { error: r.error, message: r.error === 'master'
-        ? (lang === 'en' ? 'The master account cannot be re-invited from here.' : 'لا يمكن إعادة دعوة الحساب الرئيسى من هنا.')
+      if (r.error) return json(400, { error: r.error, message: r.error === 'owner'
+        ? (lang === 'en' ? 'The owner account cannot be re-invited from here.' : 'لا يمكن إعادة دعوة حساب المالك من هنا.')
         : (lang === 'en' ? 'Enter a valid email.' : 'اكتب بريداً صحيحاً.') });
       try { const c = catalogAdmin(); if (c) await c.log(by, 'admin.invite', r.email, null); } catch (e) {}
       return json(200, { ok: true, email: r.email, tempPassword: r.tempPassword, expiresAt: r.expiresAt });
@@ -3275,10 +3284,12 @@ export async function handle(req, res) {
        remove or restrict). Operator only: tools/admin-invite.mjs --master. */
     if (step === 'master') {
       if (!bearerIsAdminSecret(req)) return json(403, { error: 'forbidden' });
-      const r = await A.setMaster(b.email);
+      /* The operator makes an account the OWNER (tools/admin-invite.mjs --master):
+         the way ownership moves, or the owner gets back in. */
+      const r = await A.setOwner(b.email);
       if (r.error) return json(404, { error: r.error, message: 'No admin with that email. Invite them first.' });
-      try { const c = catalogAdmin(); if (c) await c.log('operator', 'admin.master', String(b.email).toLowerCase(), null); } catch (e) {}
-      return json(200, { ok: true, email: String(b.email).trim().toLowerCase(), role: 'master' });
+      try { const c = catalogAdmin(); if (c) await c.log('operator', 'admin.owner', String(b.email).toLowerCase(), null); } catch (e) {}
+      return json(200, { ok: true, email: String(b.email).trim().toLowerCase(), role: 'master', owner: true });
     }
     if (step === 'login') {
       const r = await A.login(b.email, b.password);
@@ -3330,7 +3341,7 @@ export async function handle(req, res) {
       return json(403, { error: 'no-access', section, message: lang === 'en'
         ? 'Your account does not have access to this. Ask the master admin.'
         : 'حسابك ليس له صلاحية لهذا. اطلب من المسؤول الرئيسى.' });
-    const me = { email: sess.email, name: sess.email, role: sess.role, perms: sess.perms };
+    const me = { email: sess.email, name: sess.email, role: sess.role, owner: !!sess.owner, perms: sess.perms };
     const actor = me.email;
 
     try {
@@ -3786,13 +3797,26 @@ export async function handle(req, res) {
          (engine/admin-auth.mjs refuses it); only the operator CLI can. */
       if (seg[0] === 'admins') {
         const A = adminAuth();
-        const refused = r => json(400, { error: r.error, message: r.error === 'master'
-          ? (lang === 'en' ? 'The master account cannot be changed here.' : 'لا يمكن تعديل الحساب الرئيسى من هنا.')
+        const self = { email: me.email, role: me.role, owner: me.owner };
+        const refused = r => json(400, { error: r.error, message: r.error === 'owner'
+          ? (lang === 'en' ? 'The owner account cannot be changed here.' : 'لا يمكن تعديل حساب المالك من هنا.')
+          : r.error === 'master' ? (lang === 'en' ? 'A master already has every section.' : 'المسؤول الرئيسى لديه كل الأقسام بالفعل.')
           : (lang === 'en' ? 'That admin was not found.' : 'لم يُعثر على هذا المسؤول.') });
-        if (seg.length === 1 && req.method === 'GET') return json(200, { me: me.email, sections: SECTIONS, admins: await A.list() });
+        const notYours = () => json(403, { error: 'not-yours', message: lang === 'en'
+          ? 'You can only change the accounts you created.' : 'يمكنك تعديل الحسابات التى أنشأتها فقط.' });
+        if (seg.length === 1 && req.method === 'GET') {
+          const list = await A.list();
+          return json(200, { me: me.email, owner: me.owner, canSetRole: canSetRole(self), sections: SECTIONS,
+            admins: list.map(a => ({ ...a, canManage: canManage(self, a) })) });
+        }
         const who = seg[1] ? decodeURIComponent(seg[1]).toLowerCase() : '';
+        /* Every change to one account: it must exist, and be one this admin may manage. */
+        const target = who ? await A.info(who) : null;
+        if (who && !target) return refused({ error: 'not-found' });
+        if (who && !canManage(self, target)) return who === me.email
+          ? json(400, { error: 'self', message: lang === 'en' ? 'You cannot change your own account here.' : 'لا يمكنك تعديل حسابك من هنا.' })
+          : notYours();
         if (who && seg.length === 2 && req.method === 'DELETE') {
-          if (who === me.email) return json(400, { error: 'self', message: lang === 'en' ? 'You cannot remove yourself.' : 'لا يمكنك حذف حسابك.' });
           const r = await A.remove(who);
           if (r.error) return refused(r);
           await cadm.log(actor, 'admin.remove', who, null);
@@ -3803,6 +3827,21 @@ export async function handle(req, res) {
           if (r.error) return refused(r);
           await cadm.log(actor, 'admin.perms', who, r.perms);
           return json(200, { ok: true, perms: r.perms });
+        }
+        /* master <-> admin: the owner's decision alone */
+        if (who && seg[2] === 'role' && req.method === 'PUT') {
+          if (!canSetRole(self)) return json(403, { error: 'owner-only', message: lang === 'en'
+            ? 'Only the owner can make or remove a master.' : 'المالك فقط يمكنه تعيين مسؤول رئيسى أو إلغاؤه.' });
+          const r = await A.setRole(who, ((await readJson(req, 500)) || {}).role);
+          if (r.error) return refused(r);
+          await cadm.log(actor, 'admin.role', who, { role: r.role });
+          return json(200, { ok: true, role: r.role });
+        }
+        if (who && seg[2] === 'disabled' && req.method === 'PUT') {
+          const r = await A.setDisabled(who, !!((await readJson(req, 500)) || {}).disabled);
+          if (r.error) return refused(r);
+          await cadm.log(actor, r.disabled ? 'admin.disable' : 'admin.enable', who, null);
+          return json(200, { ok: true, disabled: r.disabled });
         }
       }
 

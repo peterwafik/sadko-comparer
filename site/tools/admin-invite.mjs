@@ -12,9 +12,9 @@
 
      node --env-file=.admin.prod.env tools/admin-invite.mjs --url https://sadko-home.vercel.app --master owner@example.com
 
-   --master makes an EXISTING admin the master account instead (no password
-   reset): the one admin no one else can remove or restrict, and the only one
-   who manages the others. There is one master; this moves the role.
+   --master makes an EXISTING admin the OWNER instead (no password
+   reset): the one admin no one else can remove, restrict or disable.
+   There is one owner; this moves ownership (the old owner stays a master).
 
    Authorised by SADKO_ADMIN_SECRET, the same value the server has. Nothing is
    written to disk here.
@@ -54,7 +54,7 @@ if (master) {
   /* No process.exit here: exiting while fetch's sockets are still closing
      trips a libuv assertion on Windows (src\win\async.c). The script simply
      ends once the output is written. */
-  console.log('\n  ' + body.email + ' is now the master admin.\n');
+  console.log('\n  ' + body.email + ' is now the owner (a master nobody else can change).\n');
 } else {
 console.log('');
 console.log('  Admin:              ' + body.email);

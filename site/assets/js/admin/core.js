@@ -168,6 +168,43 @@
       fr.readAsDataURL(file);
     });
   }
+  /* The picture picker used by every upload in the portal (ads, products).
+     A real block box (it used to be an inline label, so its dashed border
+     broke apart around the text), a visible button, drag and drop, and a
+     file input that stays keyboard-reachable. dropZone() gives the HTML;
+     wireDrop() calls onFile(file) for a picked or dropped file. */
+  function dropZone({ title, hint, image } = {}) {
+    return '<label class="drop' + (image ? ' has-img' : '') + '" id="drop">' +
+      '<input type="file" class="drop__input" accept="image/png,image/jpeg,image/webp">' +
+      '<img class="drop__img"' + (image ? ' src="' + esc(image) + '"' : ' hidden') + ' alt="">' +
+      '<span class="drop__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg></span>' +
+      '<b class="drop__title">' + esc(title || '') + '</b>' +
+      '<span class="drop__btn">' + t('اختر صورة', 'Choose a picture') + '</span>' +
+      '<span class="drop__hint small muted">' + (hint || '') + '<br>' + t('أو اسحب الصورة وأفلتها هنا', 'or drag and drop it here') + '</span>' +
+      '<span class="drop__name small"></span></label>';
+  }
+  function wireDrop(root, onFile) {
+    const drop = root.querySelector('.drop'), input = drop && drop.querySelector('.drop__input');
+    if (!drop || !input) return;
+    const take = file => {
+      if (!file) return;
+      drop.querySelector('.drop__name').textContent = file.name;
+      onFile(file);
+    };
+    input.onchange = () => { const f = input.files && input.files[0]; take(f); input.value = ''; };   // the same file can be picked again
+    ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('is-over'); }));
+    ['dragleave', 'dragend'].forEach(ev => drop.addEventListener(ev, () => drop.classList.remove('is-over')));
+    drop.addEventListener('drop', e => {
+      e.preventDefault(); drop.classList.remove('is-over');
+      take(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]);
+    });
+  }
+  /* show a picked picture in the zone */
+  function dropPreview(root, dataUrl) {
+    const drop = root.querySelector('.drop'); if (!drop) return;
+    const img = drop.querySelector('.drop__img');
+    img.src = dataUrl; img.hidden = false; drop.classList.add('has-img');
+  }
   const debounce = (fn, ms) => { let h; return (...a) => { clearTimeout(h); h = setTimeout(() => fn(...a), ms); }; };
   const loading = () => '<div class="loading" style="min-height:30vh"><span class="spin"></span></div>';
   const srcTag = kind => kind === 'ecwid'
@@ -335,7 +372,7 @@
   }
 
   window.ADM = { t, EN, setLang, applyLang, esc, num, money, date, api, auth, toast, report, modal, confirm: confirmBox,
-    field, input, textarea, select, sw, formData, pager, readImage, debounce, loading, srcTag, ICON, page, setBadge,
+    field, input, textarea, select, sw, formData, pager, readImage, dropZone, wireDrop, dropPreview, debounce, loading, srcTag, ICON, page, setBadge,
     boot, signedOut, shell: () => shell(), me: () => ME, can, setMe: m => { ME = m; }, rerender: () => route() };
   document.addEventListener('DOMContentLoaded', () => setTimeout(boot, 0));
 })();

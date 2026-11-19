@@ -445,7 +445,7 @@
       function adEditor(slot, ad, presetDest) {
         const shape = r.shapes[slot];
         const dest = ad ? ad.dest : presetDest || { kind: 'page', value: 'shop' };
-        let picked = null;
+        let picked = null, rejected = false;
         const destControl = d => {
           if (d.kind === 'page') return A.select('dval', (r.pages || []).map(p => ({ value: p, label: t(...(PAGE_NAMES[p] || [p, p])) })), d.value);
           if (d.kind === 'cat') return A.select('dval', (r.categories || []).slice().sort((a, b) => a.name.localeCompare(b.name, 'ar')).map(c => ({ value: c.id, label: c.name })), d.value);
@@ -453,10 +453,10 @@
         };
         const m = A.modal({
           title: (ad ? t('تعديل إعلان', 'Edit ad') : t('إعلان جديد', 'New ad')) + ' · ' + t(...SLOT_NAMES[slot]),
-          body: '<label class="drop" id="drop"><input type="file" accept="image/png,image/jpeg,image/webp" hidden>' +
-              (ad && ad.image ? '<img src="' + esc(ad.image) + '" alt="">' : '') +
-              '<div><b>' + (ad ? t('استبدال الصورة (اختيارى)', 'Replace the picture (optional)') : t('اختر صورة الإعلان', 'Choose the ad picture')) + '</b></div>' +
-              '<div class="small muted">' + t('المقاس المطلوب ', 'Needed size ') + '<span class="ltr">' + esc(shape.label) + '</span>' + t('، حتى ٣ ميجا', ', up to 3 MB') + '</div></label><div id="imgMsg" style="margin-top:8px"></div>' +
+          body: A.dropZone({ image: ad && ad.image,
+                title: ad ? t('استبدال الصورة (اختيارى)', 'Replace the picture (optional)') : t('اختر صورة الإعلان', 'Choose the ad picture'),
+                hint: t('المقاس المطلوب ', 'Needed size ') + '<span class="ltr">' + esc(shape.label) + '</span>' + t('، PNG أو JPG أو WebP حتى ٣ ميجا', ', PNG, JPG or WebP up to 3 MB') }) +
+              '<div id="imgMsg" style="margin-top:8px"></div>' +
             '<div class="row" style="margin-top:12px">' + A.field(t('يفتح عند الضغط', 'Opens when tapped'),
               A.select('dkind', [{ value: 'page', label: t('صفحة من الموقع', 'A site page') }, { value: 'cat', label: t('قسم', 'A category') }, { value: 'product', label: t('منتج', 'A product') }], dest ? dest.kind : 'page')) +
               '<div id="dvalBox">' + A.field(' ', destControl(dest || { kind: 'page', value: 'shop' })) + '</div></div>' +
@@ -464,7 +464,9 @@
             A.field(t('رسالة الإعلان بالإنجليزى', 'Ad message in English'), A.input('en', ad ? ad.msg.en : '', 'dir="ltr" maxlength="300"'), t('بدونها لا يظهر الإعلان على الموقع الإنجليزى.', 'Without it the ad does not show on the English site.')),
           actions: [{ label: t('إلغاء', 'Cancel'), kind: 'btn--ghost' }, { label: t('حفظ فى إكويد', 'Save to Ecwid'), run: async b => {
             const d = A.formData(b);
-            if (!ad && !picked) { A.toast(t('اختر صورة الإعلان.', 'Choose the ad picture.'), true); return false; }
+            if (!ad && !picked) { A.toast(rejected ? t('الصورة المختارة لا تناسب هذا المكان. اختر صورة بالمقاس المطلوب.', 'The picked picture does not fit this place. Choose one at the needed size.')
+                                             : t('اختر صورة الإعلان.', 'Choose the ad picture.'), true); return false; }
+            if (ad && rejected && !picked) { A.toast(t('الصورة الجديدة لا تناسب هذا المكان، فلن تُستبدل. اختر صورة بالمقاس المطلوب أو احذفها.', 'The new picture does not fit this place, so it will not replace the old one. Choose one at the needed size.'), true); return false; }
             const payload = { dest: { kind: d.dkind, value: d.dval }, ar: d.ar, en: d.en };
             if (picked) payload.image = picked.dataUrl;
             const x = ad ? await A.api('PATCH', 'ads/' + ad.id, payload) : await A.api('POST', 'ads', Object.assign({ slot }, payload));
@@ -474,22 +476,20 @@
         });
         const b = m.el;
         b.querySelector('select[name=dkind]').onchange = e => { b.querySelector('#dvalBox').innerHTML = A.field(' ', destControl({ kind: e.target.value, value: '' })); };
-        const fileIn = b.querySelector('input[type=file]');
-        fileIn.onchange = async () => {
-          const img = await A.readImage(fileIn.files[0]);
+        A.wireDrop(b, async file => {
+          const img = await A.readImage(file);
           const msg = b.querySelector('#imgMsg');
-          if (!img || img.error) { picked = null; msg.innerHTML = img ? '<div class="note note--bad">' + esc(img.error) + '</div>' : ''; return; }
+          if (!img || img.error) { picked = null; rejected = !!img; msg.innerHTML = img ? '<div class="note note--bad">' + esc(img.error) + '</div>' : ''; return; }
           const ratio = img.w / img.h, want = shape.ratio;
           let warn = '';
           if (Math.abs(ratio - want) / want > 0.12) warn = t('شكل الصورة لا يناسب هذا المكان. المطلوب ', 'The picture is the wrong shape for this place. It needs ') + shape.label + '.';
           else if (img.w < shape.minW) warn = t('الصورة صغيرة جداً لهذا المكان.', 'The picture is too small for this place.');
-          const drop = b.querySelector('#drop');
-          let pv = drop.querySelector('img'); if (!pv) { pv = document.createElement('img'); drop.prepend(pv); }
-          pv.src = img.dataUrl;
+          A.dropPreview(b, img.dataUrl);
           picked = warn ? null : img;
+          rejected = !!warn;
           msg.innerHTML = warn ? '<div class="note note--bad">' + esc(warn) + ' <span class="ltr">(' + img.w + ' × ' + img.h + ')</span></div>'
                                : '<div class="note note--ok">' + t('المقاس مناسب ', 'Size is right ') + '<span class="ltr">(' + img.w + ' × ' + img.h + ')</span></div>';
-        };
+        });
       }
 
       await paint();

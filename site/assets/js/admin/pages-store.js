@@ -165,8 +165,7 @@
     const m = A.modal({
       title: p.title, wide: true,
       body: '<div class="grid grid--2"><div>' +
-          '<label class="drop" id="drop"><input type="file" accept="image/png,image/jpeg,image/webp" hidden>' + (p.image ? '<img src="' + esc(p.image) + '" alt="">' : '') +
-          '<div><b>' + t('استبدال الصورة الرئيسية', 'Replace the main picture') + '</b></div><div class="small muted">' + t('PNG أو JPG أو WebP حتى ٣ ميجا', 'PNG, JPG or WebP up to 3 MB') + '</div></label>' +
+          A.dropZone({ image: p.image, title: t('استبدال الصورة الرئيسية', 'Replace the main picture'), hint: t('PNG أو JPG أو WebP حتى ٣ ميجا', 'PNG, JPG or WebP up to 3 MB') }) +
           '<div style="margin-top:10px">' + ecwidLink('product:id=' + p.id + '&mode=edit') + '</div></div><div>' +
           A.field(t('اسم المنتج', 'Product name'), A.input('title', p.title, 'maxlength="300"')) +
           '<div class="row">' + A.field(t('السعر', 'Price'), A.input('price', p.price, 'type="number" min="0" step="0.01" dir="ltr"')) +
@@ -208,15 +207,12 @@
         reload();
       } }],
     });
-    const fileIn = m.el.querySelector('input[type=file]');
-    fileIn.onchange = async () => {
-      const img = await A.readImage(fileIn.files[0]);
+    A.wireDrop(m.el, async file => {
+      const img = await A.readImage(file);
       if (!img || img.error) { picked = null; if (img) A.toast(img.error, true); return; }
       picked = img;
-      const drop = m.el.querySelector('#drop');
-      let pv = drop.querySelector('img'); if (!pv) { pv = document.createElement('img'); drop.prepend(pv); }
-      pv.src = img.dataUrl;
-    };
+      A.dropPreview(m.el, img.dataUrl);
+    });
   }
   function leftovers(l) {
     const sec = (kind, title, rows, hint) => !rows.length ? '' : '<div class="card"><h2><span class="lft">' + title + ' <span class="chip">' + A.num(rows.length) + '</span></span>' +

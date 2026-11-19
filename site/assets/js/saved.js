@@ -31,7 +31,7 @@
         root.innerHTML =
           '<div class="between"><h2 class="panel__h" style="font-size:1.2rem">' +
             t('المنتجات المحفوظة', 'Saved products') + ' <span class="badge">' + A.num(list.length) + '</span></h2>' +
-            '<button class="btn btn--quiet btn--sm" id="clearAll">' + t('امسح الكل', 'Clear all') + '</button></div>' +
+            '<button class="btn btn--quiet btn--sm" id="clearAll">' + t('احذف الكل', 'Clear all') + '</button></div>' +
           '<div class="note note--soft small mt8">' + esc(St.scopeNote()) + ' ' +
             t('نقارن السعر الحالى فى الكتالوج بالسعر وقت حفظك للمنتج.', 'We compare the current catalogue price with the price when you saved it.') +
             (window.skFeature && !window.skFeature.on('compare') ? '' :
@@ -46,7 +46,7 @@
       const was = s.priceAtSave;
       const diff = (now != null && was != null) ? now - was : null;
       let badge = '';
-      if (diff != null && diff < 0) badge = '<span class="chip chip--ok">' + t('نزل ', 'Down ') + A.money(-diff) + '</span>';
+      if (diff != null && diff < 0) badge = '<span class="chip chip--ok">' + t('انخفض ', 'Down ') + A.money(-diff) + '</span>';
       else if (diff != null && diff > 0) badge = '<span class="chip chip--warn">' + t('زاد ', 'Up ') + A.money(diff) + '</span>';
       else if (diff === 0) badge = '<span class="chip chip--mute">' + t('السعر كما هو', 'Unchanged') + '</span>';
       else badge = '<span class="chip chip--mute">' + t('غير موجود فى الكتالوج حالياً', 'Not in the catalogue now') + '</span>';
@@ -74,7 +74,7 @@
             '<a class="btn btn--ghost btn--sm" href="' + A.P('plan.html') + '?add=' + encodeURIComponent(s.id) + '">' + t('لخطة', 'To a plan') + '</a>' +
             // btn--icon: the actions in a .pcard__row share the width evenly, which is
             // right for the three labelled links but stretched this one glyph to 239px.
-            '<button class="btn btn--quiet btn--sm btn--icon" data-rm="' + esc(s.id) + '" aria-label="' + t('شيل من المحفوظات', 'Remove from saved') + '">✕</button>' +
+            '<button class="btn btn--quiet btn--sm btn--icon" data-rm="' + esc(s.id) + '" aria-label="' + t('أزل من المحفوظات', 'Remove from saved') + '">✕</button>' +
           '</div>' +
         '</div></article>';
     }
@@ -84,7 +84,7 @@
       root.querySelectorAll('[data-target]').forEach(i => i.addEventListener('change', () => { St.saved.setTarget(i.getAttribute('data-target'), i.value); render(); }));
       const c = root.querySelector('#clearAll');
       c && c.addEventListener('click', () => {
-        if (confirm(t('تمسح كل المنتجات المحفوظة؟', 'Remove every saved product?'))) {
+        if (confirm(t('هل تحذف كل المنتجات المحفوظة؟', 'Remove every saved product?'))) {
           St.saved.all().forEach(s => St.saved.remove(s.id)); render();
         }
       });

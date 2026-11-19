@@ -140,7 +140,7 @@ document.addEventListener('DOMContentLoaded', () => {
   try { orders = JSON.parse(localStorage.getItem('sadko-orders-v1')) || []; } catch(e){}
   document.getElementById('empty').hidden = orders.length > 0;
   document.getElementById('heroMeta').textContent = orders.length
-    ? (orders.length + t(' طلب محفوظ على الجهاز ده', ' orders saved on this device'))
+    ? (orders.length + t(' طلب محفوظ على هذا الجهاز', ' orders saved on this device'))
     : t('احفظ سلتك كطلب وتابعه من هنا', 'Save your cart as an order and follow it from here');
   if (EN) {
     document.documentElement.lang = 'en'; document.documentElement.dir = 'ltr';

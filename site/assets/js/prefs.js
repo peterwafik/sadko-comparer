@@ -72,7 +72,7 @@
     const door = Number(p.doorwayW) || 0;
     if (door && s.dims && s.dims.w && s.dims.w > door) {
       hide = true;
-      reasons.push({ k: 'no', text: t('أعرض من أضيق باب عندك (' + s.dims.w + ' سم مقابل ' + door + ' سم)، لن يمر.',
+      reasons.push({ k: 'no', text: t('أعرض من أضيق باب لديك (' + s.dims.w + ' سم مقابل ' + door + ' سم)، لن يمر.',
                                       'Wider than your narrowest doorway (' + s.dims.w + ' cm vs ' + door + ' cm), so it will not get in.') });
     }
 
@@ -158,7 +158,7 @@
           '<div><b>' + t('تصفية حسب منزلك', 'Filter by your home') + '</b>' +
           '<p>' + t('إذا أخبرتنا قليلاً عن منزلك (عدد الأفراد، والميزانية، ومقاس موضع الجهاز)، أمكننا إخفاء ما لا يناسبك من كل صفحة.',
                     'Tell us a little about your home (household size, budget, the space you have) and we can hide what will not fit, on every page.') + '</p></div>' +
-          '<a class="skp-btn" href="' + ROOT + 'account.html#home">' + t('كمّل بياناتك', 'Complete your profile') + '</a>' +
+          '<a class="skp-btn" href="' + ROOT + 'account.html#home">' + t('أكمل بياناتك', 'Complete your profile') + '</a>' +
           closeBtn();
         wireX();
         return;

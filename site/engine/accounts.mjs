@@ -409,9 +409,9 @@ export async function openAccounts(file) {
         totals: deliveryQuote && deliveryQuote.quotable
           ? { subtotal, deliveryFee: deliveryQuote.fee, installFee: null, grandTotal: subtotal + deliveryQuote.fee,
               currency: 'EGP', methodName: deliveryQuote.methodName, deliveryLines: deliveryQuote.lines,
-              note: 'رسوم التركيب بتتأكد من خدمة العملاء قبل التنفيذ.' }
+              note: 'تؤكد خدمة العملاء رسوم التركيب قبل التنفيذ.' }
           : { subtotal, deliveryFee: null, installFee: null, grandTotal: null, currency: 'EGP',
-              note: 'رسوم التوصيل والتركيب بتتأكد من خدمة العملاء قبل التنفيذ.' },
+              note: 'تؤكد خدمة العملاء رسوم التوصيل والتركيب قبل التنفيذ.' },
       };
       /* A coupon Ecwid applied (engine/coupons.mjs); the route checked it. */
       if (coupon && coupon.ok) { order.totals = applyCoupon(order.totals, coupon); order.coupon = coupon; }

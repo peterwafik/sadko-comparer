@@ -86,11 +86,11 @@
           '<a class="sk-auth__logo" href="' + A.P('index.html') + '" aria-label="SADKO">' +
             '<img src="' + A.P('assets/img/sadko-logo-256.webp?v=2') + '" alt="صادكو جروب"></a>' +
           '<div class="sk-auth__card">' +
-            '<h1 id="authTitle">' + t('أهلاً بيك', 'Welcome') + '</h1>' +
+            '<h1 id="authTitle">' + t('أهلاً بك', 'Welcome') + '</h1>' +
             '<p class="sk-auth__sub" id="authSub">' + t('سجّل دخولك لتُتم طلبك وتتابعه، ولتجد ترشيحاتك على مقاس منزلك.',
               'Sign in to complete and track your orders, and get suggestions sized to your home.') + '</p>' +
             socialRow() +
-            '<p class="sk-auth__mini">' + t('الدخول بحساب جوجل فقط. لا نحتفظ بكلمة سر لك على أى حال. لو لم يكن لديك حساب جوجل، اتصل بـ',
+            '<p class="sk-auth__mini">' + t('الدخول بحساب جوجل فقط. لا نحتفظ بكلمة سر لك على أى حال. إن لم يكن لديك حساب جوجل، اتصل بـ',
               'Sign-in is with Google only. We hold no password for you at all. If you do not have a Google account, call ') +
               '<a href="tel:19140" dir="ltr">19140</a>.</p>' +
             '<p class="sk-auth__mini">' + t('بالدخول أنت موافق على ', 'By signing in you agree to our ') +
@@ -107,7 +107,7 @@
           '<a class="sk-auth__logo" href="' + A.P('index.html') + '" aria-label="SADKO">' +
             '<img src="' + A.P('assets/img/sadko-logo-256.webp?v=2') + '" alt="صادكو جروب"></a>' +
           '<div class="sk-auth__card">' +
-            '<h1 id="authTitle">' + t('أهلاً بيك تانى', 'Welcome back') + '</h1>' +
+            '<h1 id="authTitle">' + t('أهلاً بعودتك', 'Welcome back') + '</h1>' +
             '<p class="sk-auth__sub" id="authSub">' + t('سجّل دخولك لتُتم طلبك وتتابعه، ولتجد ترشيحاتك على مقاس منزلك.',
               'Sign in to complete and track your orders, and get suggestions sized to your home.') + '</p>' +
 
@@ -120,7 +120,7 @@
               field('password', 'password', t('كلمة السر', 'Password'), '', 'current-password') +
               '<div id="loginErr"></div>' +
               '<button class="btn btn--teal btn--block mt8" type="submit">' + t('دخول', 'Sign in') + '</button>' +
-              '<p class="sk-auth__mini">' + t('نسيت كلمة السر؟ كلّم خدمة العملاء على ', 'Forgotten your password? Call customer care on ') +
+              '<p class="sk-auth__mini">' + t('نسيت كلمة السر؟ اتصل بخدمة العملاء على ', 'Forgotten your password? Call customer care on ') +
                 '<a href="tel:19140" dir="ltr">19140</a></p>' +
             '</form>' +
 
@@ -131,7 +131,7 @@
               field('phone', 'tel', t('الهاتف المحمول (اختيارى)', 'Mobile (optional)'), '', 'tel') +
               field('password', 'password', t('كلمة السر', 'Password'), t('٨ حروف على الأقل، حروف وأرقام', 'At least 8 characters, letters and numbers'), 'new-password') +
               '<div id="regErr"></div>' +
-              '<button class="btn btn--primary btn--block mt8" type="submit">' + t('اعمل حساب', 'Create account') + '</button>' +
+              '<button class="btn btn--primary btn--block mt8" type="submit">' + t('أنشئ حساباً', 'Create account') + '</button>' +
               '<p class="sk-auth__mini">' + t('بإنشاء الحساب أنت موافق على ', 'By creating an account you agree to our ') +
                 '<a href="' + A.P('terms.html') + '">' + t('شروط الاستخدام', 'terms') + '</a>' + t(' و', ' and ') +
                 '<a href="' + A.P('privacy.html') + '">' + t('سياسة الخصوصية', 'privacy') + '</a>.</p>' +
@@ -139,7 +139,7 @@
 
             '<p class="sk-auth__switch" id="authSwitch">' +
               '<span id="switchText">' + t('ألا تملك حساباً بعد؟', 'Don\'t have an account?') + '</span> ' +
-              '<button type="button" id="authToggle">' + t('اعمل حساب', 'Sign up') + '</button></p>' +
+              '<button type="button" id="authToggle">' + t('أنشئ حساباً', 'Sign up') + '</button></p>' +
           '</div>' +
           '<a class="sk-auth__home" href="' + A.P('index.html') + '">' + t('← العودة إلى الرئيسية', '← Back to home') + '</a>' +
         '</div></div>';
@@ -174,7 +174,7 @@
           t('أماكنى', 'My places') + '</h2>' +
           '<p class="muted small" style="margin:4px 0 0">' + t('عرّفنا بمنزلك لنصفّى المنتجات على مقاسه، دون إنشاء حساب.',
             'Tell us about your home so we filter products to fit, no account needed.') + '</p></div>' +
-          '<a class="btn btn--teal btn--sm" href="' + A.P('account.html') + '">' + t('سجّل دخول', 'Sign in') + '</a></div>' +
+          '<a class="btn btn--teal btn--sm" href="' + A.P('account.html') + '">' + t('سجّل الدخول', 'Sign in') + '</a></div>' +
         homesPanel(null);
     }
 
@@ -228,7 +228,7 @@
       return '<div class="between"><div><h2 class="panel__h" style="font-size:1.25rem">' +
           t('أهلاً ', 'Hello ') + esc(u.name) + '</h2>' +
           '<p class="muted small" style="margin:4px 0 0">' + esc(u.email) + (u.phone ? ' · ' + esc(u.phone) : '') +
-          (u.providers && u.providers.length ? ' · ' + t('بتدخل بـ ', 'signs in with ') + esc(u.providers.join(', ')) : '') + '</p></div>' +
+          (u.providers && u.providers.length ? ' · ' + t('تدخل عبر ', 'signs in with ') + esc(u.providers.join(', ')) : '') + '</p></div>' +
           '<button class="btn btn--quiet btn--sm" id="logoutBtn">' + t('تسجيل خروج', 'Sign out') + '</button></div>' +
 
         /* No control-room link here any more: admins have their own accounts
@@ -253,9 +253,9 @@
                   field('next', 'password', t('كلمة السر الجديدة', 'New password'), t('٨ حروف على الأقل، حروف وأرقام', 'At least 8 characters, letters and numbers'), 'new-password') +
                   '<div id="pwMsg"></div>' +
                   '<button class="btn btn--ghost" type="submit">' + t('غيّر كلمة السر', 'Change password') + '</button>' +
-                  '<p class="muted small mt8">' + t('لأمانك، التغيير بيسجّل خروج من كل الأجهزة.', 'For your security, changing it signs you out everywhere.') + '</p>' +
+                  '<p class="muted small mt8">' + t('لأمانك، يؤدى التغيير إلى تسجيل خروجك من كل الأجهزة.', 'For your security, changing it signs you out everywhere.') + '</p>' +
                 '</form>'
-              : '<div class="note note--soft small">' + t('حسابك بيدخل عن طريق ', 'Your account signs in with ') +
+              : '<div class="note note--soft small">' + t('يدخل حسابك عن طريق ', 'Your account signs in with ') +
                   esc((u.providers || []).join(', ') || t('مزوّد خارجى', 'a provider')) +
                   (passwordsOn()
                     ? t('، فلا كلمة مرور هنا. وإن أردت كلمة مرور، فاتصل بخدمة العملاء.', ', so there is no password here. If you would like one, contact customer care.')
@@ -272,7 +272,7 @@
           '<div class="chips">' +
             '<a class="btn btn--ghost btn--sm" href="' + Au.exportUrl() + '" download="sadko-my-data.json">' +
               t('نزّل نسخة من بياناتى', 'Download my data') + '</a>' +
-            '<button class="btn btn--quiet btn--sm" id="delAcctBtn">' + t('امسح حسابى', 'Delete my account') + '</button>' +
+            '<button class="btn btn--quiet btn--sm" id="delAcctBtn">' + t('احذف حسابى', 'Delete my account') + '</button>' +
           '</div>' +
           '<div id="delBox"></div></div>';
     }
@@ -305,13 +305,13 @@
         '<div style="display:flex;gap:12px;align-items:flex-start;min-width:0">' +
           '<span class="hm-card__i">' + esc(h.icon || '🏠') + '</span>' +
           '<div style="min-width:0"><p class="hm-card__n">' + esc(h.name || t('منزلى', 'My home')) +
-            (isActive ? ' <span class="badge">' + t('الشغّال', 'active') + '</span>' : '') + '</p>' +
+            (isActive ? ' <span class="badge">' + t('المُفعَّل', 'active') + '</span>' : '') + '</p>' +
             '<p class="hm-card__s">' + esc(H.summary(h) || t('لا تفاصيل بعد', 'no details yet')) + '</p>' +
             '<p class="hm-card__s">' + t('مكتمل ', 'Completed ') + c.done + '/' + c.total + '</p></div></div>' +
         '<div class="chips">' +
           (isActive ? '' : '<button class="btn btn--ghost btn--sm" data-use="' + esc(h.id) + '">' + t('استخدمه', 'Use this') + '</button>') +
           '<button class="btn btn--quiet btn--sm" data-edit="' + esc(h.id) + '">' + t('عدّل', 'Edit') + '</button>' +
-          '<button class="btn btn--quiet btn--sm" data-del="' + esc(h.id) + '" aria-label="' + t('امسح', 'Delete') + '">✕</button>' +
+          '<button class="btn btn--quiet btn--sm" data-del="' + esc(h.id) + '" aria-label="' + t('احذف', 'Delete') + '">✕</button>' +
         '</div></div>';
     }
 
@@ -325,7 +325,7 @@
       const isNew = !h.id;
       return '<div class="panel" style="border-color:var(--accent)"><h3 class="panel__h">' +
         (isNew ? t('مكان جديد', 'New place') : t('تعديل: ', 'Editing: ') + esc(h.name || '')) + '</h3>' +
-        '<p class="panel__sub">' + t('كل الحقول اختيارية. كل ما تكمّل أكتر، الفلترة والترشيحات تبقى أدق.',
+        '<p class="panel__sub">' + t('كل الحقول اختيارية. وكلما أكملت المزيد، أصبحت التصفية والترشيحات أدق.',
           'Every field is optional. The more you fill in, the sharper the filtering and suggestions become.') + '</p>' +
         '<form id="homeForm">' + H.renderEditor(h, brands) +
           '<div id="homeMsg"></div>' +
@@ -380,12 +380,12 @@
           const login = mode === 'login';
           $('#loginForm').hidden = !login;
           $('#regForm').hidden = login;
-          $('#authTitle').textContent = login ? t('أهلاً بيك تانى', 'Welcome back') : t('اعمل حساب جديد', 'Create your account');
+          $('#authTitle').textContent = login ? t('أهلاً بعودتك', 'Welcome back') : t('أنشئ حساباً جديداً', 'Create your account');
           $('#authSub').textContent = login
             ? t('سجّل دخولك لتُتم طلبك وتتابعه، ولتجد ترشيحاتك على مقاس منزلك.', 'Sign in to complete and track your orders, and get suggestions sized to your home.')
             : t('دقيقة واحدة، ويمكنك بعدها أن تطلب وتتابع وتحفظ ما يعجبك.', 'A minute, and you can order, track and save what you like.');
-          $('#switchText').textContent = login ? t('ألا تملك حساباً بعد؟', 'Don\'t have an account?') : t('عندك حساب بالفعل؟', 'Already have an account?');
-          toggle.textContent = login ? t('اعمل حساب', 'Sign up') : t('سجّل دخول', 'Sign in');
+          $('#switchText').textContent = login ? t('ألا تملك حساباً بعد؟', 'Don\'t have an account?') : t('لديك حساب بالفعل؟', 'Already have an account?');
+          toggle.textContent = login ? t('أنشئ حساباً', 'Sign up') : t('سجّل الدخول', 'Sign in');
           const firstInput = (login ? $('#loginForm') : $('#regForm')).querySelector('input');
           firstInput && firstInput.focus();
         });
@@ -406,7 +406,7 @@
         e.preventDefault();
         const fd = new FormData(df);
         const r = await Au.saveProfile({ name: fd.get('name'), phone: fd.get('phone'), address: fd.get('address') });
-        msg($('#detMsg'), r.ok ? 'info' : 'warn', r.ok ? t('اتحفظت.', 'Saved.') : (r.message || t('تعذّر الحفظ.', 'Could not save.')));
+        msg($('#detMsg'), r.ok ? 'info' : 'warn', r.ok ? t('حُفظت.', 'Saved.') : (r.message || t('تعذّر الحفظ.', 'Could not save.')));
       });
 
       const pf = $('#pwForm');
@@ -414,7 +414,7 @@
         e.preventDefault();
         const fd = new FormData(pf);
         const r = await Au.changePassword(fd.get('current'), fd.get('next'));
-        if (r.ok) { msg($('#pwMsg'), 'info', t('اتغيّرت. سجّل دخولك تانى.', 'Changed. Please sign in again.')); setTimeout(() => render(null), 1200); }
+        if (r.ok) { msg($('#pwMsg'), 'info', t('تم التغيير. سجّل دخولك مرة أخرى.', 'Changed. Please sign in again.')); setTimeout(() => render(null), 1200); }
         else msg($('#pwMsg'), 'warn', r.message || t('تعذّر التغيير.', 'Could not change it.'));
       });
 
@@ -436,7 +436,7 @@
       root.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => {
         const h = Au.homes().find(x => x.id === b.getAttribute('data-del'));
         if (!h) return;
-        if (!confirm(t('تمسح «' + (h.name || '') + '»؟', 'Delete "' + (h.name || '') + '"?'))) return;
+        if (!confirm(t('هل تحذف «' + (h.name || '') + '»؟', 'Delete "' + (h.name || '') + '"?'))) return;
         await Au.removeHome(h.id);
         render(Au.current());
       }));
@@ -447,18 +447,18 @@
       del && del.addEventListener('click', () => {
         const box = $('#delBox');
         box.innerHTML = '<div class="note note--warn mt16">' +
-          '<b>' + t('المسح نهائى', 'This cannot be undone') + '</b><br>' +
+          '<b>' + t('الحذف نهائى', 'This cannot be undone') + '</b><br>' +
           t('سيُحذف: حسابك، وأماكنك، وسجل طلباتك لدينا. أما الطلبات التى نُفِّذت فعلاً فقد تبقى فى سجلات صادكو المحاسبية.',
             'This removes your account, your places and your order history here. Orders already fulfilled may remain in SADKO\'s accounting records.') +
           '<label class="field mt16"><span class="field__l">' + t('اكتب بريدك الإلكترونى للتأكيد', 'Type your email to confirm') + '</span>' +
           '<input class="input" id="delEmail" type="email" autocomplete="off" placeholder="' + esc(user.email) + '"></label>' +
-          '<div class="chips"><button class="btn btn--quiet btn--sm" id="delGo">' + t('امسح نهائياً', 'Delete permanently') + '</button>' +
+          '<div class="chips"><button class="btn btn--quiet btn--sm" id="delGo">' + t('احذف نهائياً', 'Delete permanently') + '</button>' +
           '<button class="btn btn--ghost btn--sm" id="delNo">' + t('إلغاء', 'Cancel') + '</button></div><div id="delMsg"></div></div>';
         box.querySelector('#delNo').addEventListener('click', () => { box.innerHTML = ''; });
         box.querySelector('#delGo').addEventListener('click', async () => {
           const r = await Au.deleteAccount(box.querySelector('#delEmail').value);
-          if (r.ok) { alert(t('اتمسح حسابك. مع السلامة 👋', 'Your account has been deleted. Goodbye 👋')); location.href = A.P('index.html'); return; }
-          msg(box.querySelector('#delMsg'), 'warn', r.message || t('تعذّر المسح.', 'Could not delete.'));
+          if (r.ok) { alert(t('حُذف حسابك. مع السلامة 👋', 'Your account has been deleted. Goodbye 👋')); location.href = A.P('index.html'); return; }
+          msg(box.querySelector('#delMsg'), 'warn', r.message || t('تعذّر الحذف.', 'Could not delete.'));
         });
       });
 
@@ -513,7 +513,7 @@
       const h = '<h3 class="panel__h">' + t('طلباتى', 'My orders') + '</h3>';
       if (!list.length) {
         box.innerHTML = h + '<p class="muted small">' + t('لا طلبات بعد.', 'No orders yet.') + '</p>' +
-          '<a class="btn btn--teal btn--sm mt8" href="' + A.P('shop.html') + '">' + t('اتفضل على المتجر', 'Browse the shop') + '</a>';
+          '<a class="btn btn--teal btn--sm mt8" href="' + A.P('shop.html') + '">' + t('تفضّل بزيارة المتجر', 'Browse the shop') + '</a>';
         return;
       }
       /* An order SADKO staff created — a phone sale on 19140, or a showroom
@@ -586,10 +586,10 @@
        shown as "being processed" rather than guessed at or left blank. */
     function statusName(k) {
       return {
-        received:  t('اتسجّل', 'Received'),
-        preparing: t('بيتجهّز', 'Being prepared'),
+        received:  t('سُجِّل', 'Received'),
+        preparing: t('قيد التجهيز', 'Being prepared'),
         shipping:  t('فى الطريق', 'On the way'),
-        delivered: t('اتسلّم', 'Delivered'),
+        delivered: t('سُلِّم', 'Delivered'),
         cancelled: t('ملغى', 'Cancelled'),
       }[k] || t('تحت التنفيذ', 'Being processed');
     }

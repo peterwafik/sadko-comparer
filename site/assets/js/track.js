@@ -112,7 +112,7 @@
       '<div class="skab__step" data-step="ask">' +
         '<div class="skab__thumbs">' + thumbs + '</div>' +
         '<h2>' + t('هل ما زلت تتذكر هذه الأصناف؟', 'Still thinking about these?') + '</h2>' +
-        '<p>' + t('عندك ' + count + ' صنفاً فى السلة بقيمة ', 'You have ' + count + ' item(s) in your cart worth ') +
+        '<p>' + t('لديك ' + count + ' صنفاً فى السلة بقيمة ', 'You have ' + count + ' item(s) in your cart worth ') +
           '<b>' + money(val) + '</b>' + t('. هل تود إتمام الطلب؟', '. Want to finish your order?') + '</p>' +
         '<div class="skab__row">' +
           '<button class="skab__btn skab__btn--primary" data-go="cart">' + t('أكمل الطلب', 'Finish my order') + '</button>' +
@@ -128,7 +128,7 @@
         '<textarea class="skab__note" rows="2" placeholder="' + t('اكتب سبباً آخر…', 'Tell us more…') + '" hidden></textarea>' +
         '<div class="skab__row">' +
           '<button class="skab__btn skab__btn--primary" data-send="1">' + t('أرسل', 'Send') + '</button>' +
-          '<button class="skab__btn skab__btn--ghost" data-go="close">' + t('تخطّى', 'Skip') + '</button>' +
+          '<button class="skab__btn skab__btn--ghost" data-go="close">' + t('تخطَّ', 'Skip') + '</button>' +
         '</div>' +
       '</div>' +
       '<div class="skab__step" data-step="thanks" hidden>' +

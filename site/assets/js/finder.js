@@ -71,7 +71,7 @@
   }
   const FEATURE_LABEL = {
     noFrost: { ar: 'نو فروست', en: 'No-frost' },
-    doors2: { ar: 'بابين أو أكتر', en: 'two or more doors' },
+    doors2: { ar: 'بابين أو أكثر', en: 'two or more doors' },
     smart: { ar: 'سمارت / تطبيقات', en: 'smart apps' },
     heating: { ar: 'بارد وساخن', en: 'cooling & heating' },
     frontLoad: { ar: 'تحميل أمامى', en: 'front loading' },
@@ -126,7 +126,7 @@
           'السعة ' + cap + ' ' + unit + ' مناسبة للاستخدام الذى وصفته (المقترح ' + target.min + '–' + target.max + ' ' + unit + ').',
           'Capacity ' + cap + ' ' + spec.headline.uEn + ' suits what you described (suggested ' + target.min + '–' + target.max + ').') });
         else if (cap < target.min) R.push({ k: 'hm', text: t(
-          'السعة ' + cap + ' ' + unit + ' أقل من المقترح (' + target.min + '–' + target.max + ' ' + unit + ')، ممكن تكفى لو استخدامك خفيف.',
+          'السعة ' + cap + ' ' + unit + ' أقل من المقترح (' + target.min + '–' + target.max + ' ' + unit + ')، وقد تكفى إن كان استخدامك خفيفاً.',
           'Capacity ' + cap + ' is below the suggested ' + target.min + '–' + target.max + ', fine for light use.') });
         else R.push({ k: 'hm', text: t(
           'أكبر من احتياجك (' + cap + ' ' + unit + ' مقابل مقترح ' + target.min + '–' + target.max + ')، سيستهلك مساحة وكهرباء أكثر.',
@@ -147,8 +147,8 @@
       let sEnergy = e.cls === 'A' ? 1 : e.saving ? 0.85 : (e.cls ? 0.35 : 0.5);
       if (energyPri !== 'low') {
         if (e.cls) R.push({ k: e.cls === 'A' ? 'ok' : 'hm', text: t('درجة كفاءة الطاقة: ' + e.cls + '.', 'Energy class: ' + e.cls + '.') });
-        else if (e.inverter) R.push({ k: 'ok', text: t('انفرتر، بيوفر فى الكهربا مع التشغيل الطويل.', 'Inverter: saves power over long run times.') });
-        else if (e.saving) R.push({ k: 'ok', text: t('الوصف بيذكر توفير فى استهلاك الكهربا.', 'The description mentions reduced power consumption.') });
+        else if (e.inverter) R.push({ k: 'ok', text: t('انفرتر، يوفّر فى الكهرباء مع التشغيل الطويل.', 'Inverter: saves power over long run times.') });
+        else if (e.saving) R.push({ k: 'ok', text: t('يذكر الوصف توفيراً فى استهلاك الكهرباء.', 'The description mentions reduced power consumption.') });
         else R.push({ k: 'hm', text: t('لا توجد بيانات واضحة لكفاءة الطاقة لهذا المنتج.', 'No clear energy-efficiency data for this product.') });
       }
 
@@ -156,7 +156,7 @@
       if (wantFeat.length) {
         const hit = wantFeat.filter(k => hasFeature(spec, k));
         sFeat = hit.length / wantFeat.length;
-        hit.forEach(k => R.push({ k: 'ok', text: t('فيه ' + (FEATURE_LABEL[k] || {}).ar + '.', 'Has ' + (FEATURE_LABEL[k] || {}).en + '.') }));
+        hit.forEach(k => R.push({ k: 'ok', text: t('يتضمن ' + (FEATURE_LABEL[k] || {}).ar + '.', 'Has ' + (FEATURE_LABEL[k] || {}).en + '.') }));
         wantFeat.filter(k => !hit.includes(k)).forEach(k => R.push({ k: 'no',
           text: t('لسنا على يقين من وجود ' + (FEATURE_LABEL[k] || {}).ar + '، فهو غير مذكور فى بيانات المنتج.',
                   'We could not confirm ' + (FEATURE_LABEL[k] || {}).en + '. It is not in the product data.') }));
@@ -417,7 +417,7 @@
              : q.type === 'number' ? q_number(q) : q.type === 'brands' ? q_brands() : '') +
             '</div>').join('') +
           '<div class="between"><button type="submit" class="btn btn--primary">' + t('اعرض الترشيحات', 'Show my matches') + '</button>' +
-          '<span class="muted small">' + t('بنقارن ', 'Comparing ') + A.num(state.list.length) + t(' منتج فى الفئة دى.', ' products in this category.') + '</span></div>' +
+          '<span class="muted small">' + t('نقارن ', 'Comparing ') + A.num(state.list.length) + t(' منتج فى هذه الفئة.', ' products in this category.') + '</span></div>' +
         '</form><div id="fres" class="mt24"></div>';
 
       const form = root.querySelector('#fq');
@@ -448,14 +448,14 @@
       }
       const cards = [
         ['value', t('أقل سعر مناسب', 'Lowest suitable price'), t('أرخص خيار ما زال يحقق شروطك.', 'The cheapest option that still meets your requirements.')],
-        ['balanced', t('الأنسب إجمالاً', 'Best balanced choice'), t('أحسن توازن بين السعر والمواصفات لطلبك.', 'The best balance of price and specification for your answers.')],
+        ['balanced', t('الأنسب إجمالاً', 'Best balanced choice'), t('أفضل توازن بين السعر والمواصفات لطلبك.', 'The best balance of price and specification for your answers.')],
         ['premium', t('مواصفات أعلى', 'Higher-feature choice'), t('إن أمكنك الزيادة قليلاً، فهذا يقدم أكثر.', 'If you can stretch a little, this offers more.')],
       ].filter(([k]) => out.picks[k]);
 
       host.innerHTML =
         '<h3 class="panel__h" style="font-size:1.15rem">' + t('ترشيحاتنا', 'Our suggestions') + '</h3>' +
         '<p class="muted small" style="margin:2px 0 14px">' +
-          t('اخترناهم من ', 'Chosen from ') + A.num(out.stats.eligible) + t(' منتج مطابق لشروطك.', ' products that met your requirements.') + '</p>' +
+          t('اخترناها من ', 'Chosen from ') + A.num(out.stats.eligible) + t(' منتج مطابق لشروطك.', ' products that met your requirements.') + '</p>' +
         '<div class="grid3">' + cards.map(([k, label, sub]) => card(out.picks[k], label, sub)).join('') + '</div>' +
         '<div class="panel mt16">' + excludedNote(out) +
           '<details class="mt16"><summary style="cursor:pointer;font-weight:800">' +
@@ -478,7 +478,7 @@
         (bits.length ? ' (' + bits.join(t('، ', ', ')) + ')' : '') + '. ' +
         t('يعتمد الترتيب على إجاباتك، لا على إعلانات مدفوعة.', 'Ranking is based on your answers, not paid placement.') + '</p>';
       if (out.nearMiss.length) {
-        html += '<div class="note note--warn mt16">' + t('فيه ', 'There ') + A.num(out.nearMiss.length) +
+        html += '<div class="note note--warn mt16">' + t('يوجد ', 'There ') + A.num(out.nearMiss.length) +
           t(' منتج أعلى من ميزانيتك بفارق بسيط (أقل من ٨٪)، فإن كانت الميزانية مرنة قليلاً فهى جديرة بالاطلاع.',
             ' product(s) sit just over your budget (under 8%), worth a look if you have a little flexibility.') + '</div>';
       }

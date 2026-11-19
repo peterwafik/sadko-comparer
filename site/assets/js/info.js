@@ -112,7 +112,7 @@
         return '<p class="note note--' + (b.k || 'info') + '">' + E(t(b.ar, b.en)) + '</p>';
       case 'todo':
         return '<div class="note note--warn doc-flag">' +
-          '<span class="badge badge--amber">' + E(t('محتاج اعتماد صادكو', 'Needs SADKO sign-off')) + '</span>' +
+          '<span class="badge badge--amber">' + E(t('يحتاج إلى اعتماد صادكو', 'Needs SADKO sign-off')) + '</span>' +
           '<span>' + E(t(b.ar, b.en)) + '</span></div>';
       case 'links':
         if (!b.items.some(linkShown)) return '';

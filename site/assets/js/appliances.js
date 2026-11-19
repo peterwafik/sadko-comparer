@@ -35,25 +35,25 @@
     },
     {
       id: 'washer-filter', cats: ['38005652', '38003963'], months: 6,
-      ar: 'نظّف فلتر الغسالة ومصفاة الطلمبة', en: 'Clean the washing-machine filter and pump trap',
-      whyAr: 'الفلتر المسدود بيخلى المية ما تصرّفش كويس وبيعمل ريحة.',
+      ar: 'نظّف فلتر الغسالة ومصفاة المضخة', en: 'Clean the washing-machine filter and pump trap',
+      whyAr: 'الفلتر المسدود يمنع تصريف المياه جيداً ويسبب روائح كريهة.',
       whyEn: 'A blocked filter stops the machine draining properly and causes smells.',
     },
     {
       id: 'fridge-coils', cats: ['38003882', '38005648'], months: 12,
-      ar: 'نضّف مواسير التبريد ورا الثلاجة', en: 'Clean the condenser coils behind the fridge',
-      whyAr: 'التراب على المواسير بيخلى الموتور يشتغل أكتر ويستهلك كهربا أكتر.',
+      ar: 'نظّف مواسير التبريد خلف الثلاجة', en: 'Clean the condenser coils behind the fridge',
+      whyAr: 'الغبار على المواسير يجعل المحرك يعمل أكثر ويستهلك كهرباء أكثر.',
       whyEn: 'Dust on the coils makes the compressor work harder and use more power.',
     },
     {
       id: 'heater-service', cats: ['40507239', '48143206', '48149056'], months: 12,
-      ar: 'اعمل صيانة دورية للسخان', en: 'Book an annual water-heater service',
-      whyAr: 'الترسيبات والأمان (صمام الضغط / تسريب الغاز) لازم يتراجعوا كل سنة على إيد فنى.',
+      ar: 'أجرِ صيانة دورية للسخان', en: 'Book an annual water-heater service',
+      whyAr: 'يجب أن يفحص فنى الترسبات وعناصر الأمان (صمام الضغط / تسريب الغاز) كل سنة.',
       whyEn: 'Scale build-up and safety parts (pressure valve / gas leaks) need a yearly check by a technician.',
     },
     {
       id: 'warranty', cats: '*', kind: 'warranty', months: 0,
-      ar: 'الضمان قرب يخلص', en: 'Warranty is about to expire',
+      ar: 'الضمان على وشك الانتهاء', en: 'Warranty is about to expire',
       whyAr: 'إن كانت هناك مشكلة بسيطة، فهذا أوانها، قبل أن ينتهى الضمان.',
       whyEn: 'If anything is slightly off, now is the time to report it, before the cover ends.',
     },
@@ -78,7 +78,7 @@
     const todayISO = () => new Date().toISOString().slice(0, 10);
     const isExternal = a => String(a.seller || 'sadko') !== 'sadko';
     const sellerLabel = a => isExternal(a)
-      ? (a.sellerName ? a.sellerName : t('متجر تانى', 'Another shop'))
+      ? (a.sellerName ? a.sellerName : t('متجر آخر', 'Another shop'))
       : t('صادكو', 'SADKO');
 
     function ruleCfg(a, rule) {
@@ -136,8 +136,8 @@
         return { cls: 'chip--mute', text: t('يتعذر حساب الضمان', 'We cannot calculate the warranty') };
       if (dl <= 0) return { cls: 'chip--bad', text: t('الضمان انتهى', 'Warranty expired') };
       if (dl < WARN_DAYS)
-        return { cls: 'chip--warn', text: t('الضمان بيخلص قريب، باقى ' + num(dl) + ' يوم', 'Warranty ending soon, ' + num(dl) + ' days left') };
-      return { cls: 'chip--ok', text: t('الضمان سارى، باقى ' + num(dl) + ' يوم', 'In warranty, ' + num(dl) + ' days left') };
+        return { cls: 'chip--warn', text: t('الضمان ينتهى قريباً، باقى ' + num(dl) + ' يوم', 'Warranty ending soon, ' + num(dl) + ' days left') };
+      return { cls: 'chip--ok', text: t('الضمان سارٍ، باقى ' + num(dl) + ' يوم', 'In warranty, ' + num(dl) + ' days left') };
     }
 
     /* ================= rendering ================= */
@@ -159,11 +159,11 @@
       return '<div class="panel mt16"><div class="between">' +
         '<div><h2 class="panel__h">' + t('الأجهزة المسجّلة', 'Recorded appliances') + '</h2>' +
         '<p class="panel__sub" style="margin:2px 0 0">' +
-          (n ? t('عندك ' + num(n) + ' جهاز مسجّل على الجهاز ده.', 'You have ' + num(n) + ' appliance(s) recorded on this device.')
+          (n ? t('لديك ' + num(n) + ' جهاز مسجّل على هذا الجهاز.', 'You have ' + num(n) + ' appliance(s) recorded on this device.')
              : t('لم تسجّل أى جهاز بعد.', 'You have not recorded any appliance yet.')) + '</p></div>' +
         '<div class="row" style="flex:0 0 auto">' +
-          '<button type="button" class="btn btn--teal btn--sm" data-act="open-picker">' + t('اختار من كتالوج صادكو', 'Pick from the SADKO catalogue') + '</button>' +
-          '<button type="button" class="btn btn--ghost btn--sm" data-act="open-manual">' + t('سجّل جهاز اشتريته من مكان تانى', 'Add something bought elsewhere') + '</button>' +
+          '<button type="button" class="btn btn--teal btn--sm" data-act="open-picker">' + t('اختر من كتالوج صادكو', 'Pick from the SADKO catalogue') + '</button>' +
+          '<button type="button" class="btn btn--ghost btn--sm" data-act="open-manual">' + t('سجّل جهازاً اشتريته من مكان آخر', 'Add something bought elsewhere') + '</button>' +
         '</div></div></div>';
     }
 
@@ -172,7 +172,7 @@
       const list = dueList();
       if (!list.length) return '';
       return '<section class="panel mt16" aria-labelledby="att-h">' +
-        '<h2 class="panel__h" id="att-h">' + t('محتاج انتباهك', 'Needs your attention') +
+        '<h2 class="panel__h" id="att-h">' + t('يحتاج إلى انتباهك', 'Needs your attention') +
           '<span class="badge badge--amber">' + num(list.length) + '</span></h2>' +
         '<p class="panel__sub">' + t('هذه التذكيرات محسوبة من تاريخ الشراء الذى كتبته ومن جداول صيانة ثابتة لكل نوع جهاز، لا من تخمين. ويمكنك تعديل المدة أو إيقاف أى تذكير.',
           'These reminders are calculated from the purchase date you entered and a fixed maintenance table per appliance type, not a guess. You can change the interval or switch any reminder off.') + '</p>' +
@@ -184,10 +184,10 @@
       let chip, when;
       if (r.kind === 'warranty') {
         chip = '<span class="chip chip--warn">' + esc(t('باقى ' + num(st.days) + ' يوم', num(st.days) + ' days left')) + '</span>';
-        when = t('الضمان بينتهى ', 'Cover ends ') + A.date(st.due);
+        when = t('ينتهى الضمان ', 'Cover ends ') + A.date(st.due);
       } else if (st.overdue) {
         chip = '<span class="chip chip--bad">' + esc(t('متأخر ' + num(Math.abs(st.days)) + ' يوم', num(Math.abs(st.days)) + ' days late')) + '</span>';
-        when = t('كان مفروض ', 'Was due ') + A.date(st.due);
+        when = t('كان موعده ', 'Was due ') + A.date(st.due);
       } else {
         chip = '<span class="chip chip--warn">' + esc(t('باقى ' + num(st.days) + ' يوم', 'in ' + num(st.days) + ' days')) + '</span>';
         when = t('موعده ', 'Due ') + A.date(st.due);
@@ -200,9 +200,9 @@
           '<p class="small muted" style="margin:6px 0 0">' + esc(t(r.whyAr, r.whyEn)) + '</p></div>' +
         '<div class="row" style="flex:0 0 auto">' + chip +
           (r.kind === 'warranty'
-            ? '<a class="btn btn--teal btn--sm" href="care.html?ref=' + encodeURIComponent(a.id) + '">' + t('كلّم خدمة العملاء', 'Contact customer care') + '</a>'
-            : '<button type="button" class="btn btn--teal btn--sm" data-act="rem-done" ' + idAttr + '>' + t('عملتها النهاردة', 'Did it today') + '</button>') +
-          '<button type="button" class="btn btn--quiet btn--sm" data-act="rem-off" ' + idAttr + '>' + t('وقّف التذكير ده', 'Turn this reminder off') + '</button>' +
+            ? '<a class="btn btn--teal btn--sm" href="care.html?ref=' + encodeURIComponent(a.id) + '">' + t('اتصل بخدمة العملاء', 'Contact customer care') + '</a>'
+            : '<button type="button" class="btn btn--teal btn--sm" data-act="rem-done" ' + idAttr + '>' + t('أنجزتها اليوم', 'Did it today') + '</button>') +
+          '<button type="button" class="btn btn--quiet btn--sm" data-act="rem-off" ' + idAttr + '>' + t('أوقف هذا التذكير', 'Turn this reminder off') + '</button>' +
         '</div></div></div>';
     }
 
@@ -216,23 +216,23 @@
         let list = CATALOG.filter(p => !ui.catId || String(p.categoryId) === ui.catId);
         if (q) list = list.filter(p => String(p.title).toLowerCase().indexOf(q) >= 0);
         const shown = list.slice(0, 24);
-        body = '<p class="small muted">' + esc(t('لقينا ' + num(list.length) + ' منتج، بنعرض أول ' + num(shown.length) + '.',
+        body = '<p class="small muted">' + esc(t('وجدنا ' + num(list.length) + ' منتج، نعرض أول ' + num(shown.length) + '.',
               num(list.length) + ' products found, showing the first ' + num(shown.length) + '.')) + '</p>' +
           (shown.length ? '<div class="grid3 mt16">' + shown.map(pickCard).join('') + '</div>'
             : '<div class="empty"><p>' + t('لا توجد نتائج لهذا البحث. جرّب كلمة أخرى أو سجّل الجهاز يدوياً.',
                 'No results for that search. Try another word, or add the appliance manually.') + '</p></div>');
       }
       return '<section class="panel mt16" aria-labelledby="pick-h">' +
-        '<div class="between"><h2 class="panel__h" id="pick-h">' + t('اختار من كتالوج صادكو', 'Pick from the SADKO catalogue') + '</h2>' +
+        '<div class="between"><h2 class="panel__h" id="pick-h">' + t('اختر من كتالوج صادكو', 'Pick from the SADKO catalogue') + '</h2>' +
         '<button type="button" class="btn btn--quiet btn--sm" data-act="close-picker">' + t('إغلاق', 'Close') + '</button></div>' +
-        '<p class="panel__sub">' + t('لو اشتريت الجهاز من صادكو، اختاره من هنا وهنملى لك الاسم والصورة والماركة والفئة، وانت تكمّل تاريخ الشراء والرقم التسلسلى.',
+        '<p class="panel__sub">' + t('إذا اشتريت الجهاز من صادكو، فاختره من هنا وسنملأ لك الاسم والصورة والماركة والفئة، وتُكمل أنت تاريخ الشراء والرقم التسلسلى.',
           'If you bought it from SADKO, pick it here and we will fill in the name, image, brand and category. You add the purchase date and serial number.') + '</p>' +
         '<div class="row">' +
           '<label class="field" style="flex:1 1 220px"><span class="field__l">' + t('الفئة', 'Category') + '</span>' +
             '<select class="select" data-act="pick-cat"><option value="">' + t('كل الفئات', 'All categories') + '</option>' +
             CATLIST.map(c => '<option value="' + esc(c.id) + '"' + (ui.catId === c.id ? ' selected' : '') + '>' + esc(c.name) + ' (' + num(c.count) + ')</option>').join('') +
             '</select></label>' +
-          '<label class="field" style="flex:2 1 260px"><span class="field__l">' + t('دوّر بالاسم', 'Search by name') + '</span>' +
+          '<label class="field" style="flex:2 1 260px"><span class="field__l">' + t('ابحث بالاسم', 'Search by name') + '</span>' +
             '<input class="input" type="search" data-act="pick-q" value="' + esc(ui.q) + '" placeholder="' + t('مثلاً: ثلاجة كريازى', 'e.g. Kiriazi fridge') + '"></label>' +
         '</div>' + body + '</section>';
     }
@@ -258,7 +258,7 @@
         '<option value="' + esc(id) + '"' + (String(v.categoryId) === id ? ' selected' : '') + '>' + esc(A.catName(id)) + '</option>').join('');
       return '<section class="panel mt16" aria-labelledby="frm-h">' +
         '<div class="between"><h2 class="panel__h" id="frm-h">' +
-          (f.mode === 'edit' ? t('تعديل بيانات الجهاز', 'Edit appliance details') : t('سجّل جهاز جديد', 'Record a new appliance')) + '</h2>' +
+          (f.mode === 'edit' ? t('تعديل بيانات الجهاز', 'Edit appliance details') : t('سجّل جهازاً جديداً', 'Record a new appliance')) + '</h2>' +
           '<button type="button" class="btn btn--quiet btn--sm" data-act="close-form">' + t('إلغاء', 'Cancel') + '</button></div>' +
         (v.productId ? '<p class="note note--info">' + t('هذه البيانات مأخوذة من كتالوج صادكو، عدّل ما يختلف منها.',
           'These details came from the SADKO catalogue. Change anything that does not match.') + '</p>' : '') +
@@ -274,17 +274,17 @@
               '<input class="input ltr" name="model" value="' + esc(v.model || '') + '"></label>' +
             '<label class="field"><span class="field__l">' + t('الرقم التسلسلى', 'Serial number') + '</span>' +
               '<input class="input ltr" name="serial" value="' + esc(v.serial || '') + '">' +
-              '<span class="field__hint">' + t('موجود على استيكر ورا الجهاز أو جنبه، بيسهّل أى طلب صيانة.', 'On the sticker at the back or side of the appliance: it makes any service request faster.') + '</span></label>' +
+              '<span class="field__hint">' + t('موجود على ملصق خلف الجهاز أو بجانبه، ويسهّل أى طلب صيانة.', 'On the sticker at the back or side of the appliance: it makes any service request faster.') + '</span></label>' +
           '</div>' +
           '<label class="field"><span class="field__l">' + t('الفئة', 'Category') + '</span>' +
-            '<select class="select" name="categoryId"><option value="">' + t('(اختار)', '(choose)') + '</option>' + catOpts + '</select>' +
+            '<select class="select" name="categoryId"><option value="">' + t('(اختر)', '(choose)') + '</option>' + catOpts + '</select>' +
             '<span class="field__hint">' + t('الفئة هى التى تحدد تذكيرات الصيانة المناسبة للجهاز.', 'The category decides which maintenance reminders apply.') + '</span></label>' +
-          '<div class="field"><span class="field__l">' + t('اشتريته منين؟', 'Where did you buy it?') + '</span>' +
+          '<div class="field"><span class="field__l">' + t('من أين اشتريته؟', 'Where did you buy it?') + '</span>' +
             '<div class="opts">' +
               '<label class="opt"><input type="radio" name="seller" value="sadko"' + (external ? '' : ' checked') + '><span>' + t('من صادكو', 'From SADKO') + '</span></label>' +
-              '<label class="opt"><input type="radio" name="seller" value="other"' + (external ? ' checked' : '') + '><span>' + t('من متجر تانى', 'From another shop') + '</span></label>' +
+              '<label class="opt"><input type="radio" name="seller" value="other"' + (external ? ' checked' : '') + '><span>' + t('من متجر آخر', 'From another shop') + '</span></label>' +
             '</div>' +
-            '<label class="field mt8"><span class="field__l small">' + t('اسم المتجر التانى (لو موجود)', 'Name of the other shop (if any)') + '</span>' +
+            '<label class="field mt8"><span class="field__l small">' + t('اسم المتجر الآخر (إن وُجد)', 'Name of the other shop (if any)') + '</span>' +
               '<input class="input" name="sellerName" value="' + esc(v.sellerName || '') + '" placeholder="' + t('مثلاً: متجر النور', 'e.g. Al-Nour Store') + '"></label>' +
           '</div>' +
           '<div class="row">' +
@@ -293,7 +293,7 @@
               '<span class="field__hint">' + t('دون هذا التاريخ لن نتمكن من حساب الضمان ولا مواعيد الصيانة.', 'Without this date we cannot calculate the warranty or the maintenance schedule.') + '</span></label>' +
             '<label class="field"><span class="field__l">' + t('مدة الضمان (شهور)', 'Warranty length (months)') + '</span>' +
               '<input class="input" type="number" min="0" max="120" name="warrantyMonths" value="' + esc(v.warrantyMonths == null ? 12 : v.warrantyMonths) + '">' +
-              '<span class="field__hint">' + t('مكتوبة فى كارت الضمان أو الفاتورة.', 'Written on the warranty card or the invoice.') + '</span></label>' +
+              '<span class="field__hint">' + t('مكتوبة فى بطاقة الضمان أو الفاتورة.', 'Written on the warranty card or the invoice.') + '</span></label>' +
           '</div>' +
           '<label class="field"><span class="field__l">' + t('ملاحظات', 'Notes') + '</span>' +
             '<textarea class="textarea" name="notes" placeholder="' + t('مثلاً: مركَّب فى غرفة النوم، أوصى الفنى بتنظيفه كل صيف', 'e.g. installed in the bedroom, technician said to clean it every summer') + '">' + esc(v.notes || '') + '</textarea></label>' +
@@ -311,8 +311,8 @@
           t('هنا تجد كل جهاز سجّلته: الضمان، والفاتورة، ومواعيد الصيانة. ابدأ بجهاز واحد.',
             'This is where every appliance you record lives: warranty, invoice and maintenance dates. Start with one.') + '</p>' +
           '<div class="row" style="justify-content:center">' +
-          '<button type="button" class="btn btn--teal" data-act="open-picker">' + t('اختار من كتالوج صادكو', 'Pick from the SADKO catalogue') + '</button>' +
-          '<button type="button" class="btn btn--ghost" data-act="open-manual">' + t('سجّل جهاز يدوى', 'Add one manually') + '</button>' +
+          '<button type="button" class="btn btn--teal" data-act="open-picker">' + t('اختر من كتالوج صادكو', 'Pick from the SADKO catalogue') + '</button>' +
+          '<button type="button" class="btn btn--ghost" data-act="open-manual">' + t('سجّل جهازاً يدوياً', 'Add one manually') + '</button>' +
           '</div></div></section>';
       }
       return '<div class="grid2 mt16">' + list.map(card).join('') + '</div>';
@@ -329,7 +329,7 @@
           '<div><h3 class="panel__h" style="font-size:1rem">' + esc(a.title || t('جهاز بدون اسم', 'Untitled appliance')) + '</h3>' +
             '<div class="chips mt8"><span class="chip ' + w.cls + '">' + esc(w.text) + '</span>' +
               (isExternal(a) ? '<span class="chip chip--mute">' + esc(t('من ' + sellerLabel(a), 'from ' + sellerLabel(a))) + '</span>'
-                             : '<span class="chip">' + t('اتشرى من صادكو', 'Bought from SADKO') + '</span>') +
+                             : '<span class="chip">' + t('اشتُرى من صادكو', 'Bought from SADKO') + '</span>') +
               (cat ? '<span class="chip chip--mute">' + esc(cat) + '</span>' : '') +
             '</div></div>' +
         '</div>' +
@@ -383,7 +383,7 @@
               t('احذف ' + d.name, 'Remove ' + d.name) + '">' + t('احذف', 'Remove') + '</button></span></li>').join('') + '</ul>'
           : '<p class="small muted mt8">' + t('لا أسماء مستندات مسجَّلة.', 'No document names recorded yet.') + '</p>') +
         '<label class="field mt8"><span class="field__l small">' + t('اختر الفاتورة أو بطاقة الضمان لنسجّل اسمها', 'Choose the invoice or warranty card so we can record its name') + '</span>' +
-          '<input class="input" type="file" data-doc="' + esc(a.id) + '" aria-label="' + t('اختار ملف لتسجيل اسمه', 'Choose a file to record its name') + '"></label>';
+          '<input class="input" type="file" data-doc="' + esc(a.id) + '" aria-label="' + t('اختر ملفاً لتسجيل اسمه', 'Choose a file to record its name') + '"></label>';
     }
 
     function remindersBlock(a) {
@@ -400,7 +400,7 @@
       const idAttr = 'data-id="' + esc(a.id) + '" data-rule="' + esc(rule.id) + '"';
       let status;
       if (off) status = '<span class="chip chip--mute">' + t('موقوف', 'Off') + '</span>';
-      else if (st.unknown) status = '<span class="chip chip--mute">' + t('محتاج تاريخ الشراء', 'Needs the purchase date') + '</span>';
+      else if (st.unknown) status = '<span class="chip chip--mute">' + t('يحتاج إلى تاريخ الشراء', 'Needs the purchase date') + '</span>';
       else if (rule.kind === 'warranty')
         status = st.expired ? '<span class="chip chip--bad">' + t('الضمان انتهى', 'Expired') + '</span>'
                             : '<span class="chip ' + (st.days <= 30 ? 'chip--warn' : 'chip--ok') + '">' + esc(t('باقى ' + num(st.days) + ' يوم', num(st.days) + ' days left')) + '</span>';
@@ -415,9 +415,9 @@
             '<label class="small muted" style="flex:0 0 auto">' + t('كل', 'every') + ' ' +
               '<input class="input" style="width:74px;display:inline-block" type="number" min="1" max="60" value="' + esc(ruleCfg(a, rule).every) + '" data-every="1" ' + idAttr +
               ' aria-label="' + t('عدد الشهور بين كل صيانة', 'Months between services') + '"> ' + t('شهر', 'months') + '</label>' +
-            '<button type="button" class="btn btn--ghost btn--sm" data-act="rem-done" ' + idAttr + '>' + t('عملتها النهاردة', 'Did it today') + '</button>') +
+            '<button type="button" class="btn btn--ghost btn--sm" data-act="rem-done" ' + idAttr + '>' + t('أنجزتها اليوم', 'Did it today') + '</button>') +
           '<button type="button" class="btn btn--quiet btn--sm" data-act="' + (off ? 'rem-on' : 'rem-off') + '" ' + idAttr + '>' +
-            (off ? t('شغّل التذكير', 'Turn on') : t('وقّف', 'Turn off')) + '</button>' +
+            (off ? t('فعّل التذكير', 'Turn on') : t('أوقف', 'Turn off')) + '</button>' +
         '</div></div></div>';
     }
 
@@ -460,9 +460,9 @@
       if (act === 'toggle-more') { ui.openId = (ui.openId === id ? '' : id); render(); return; }
       if (act === 'edit' && a) { ui.form = { mode: 'edit', id: a.id, values: Object.assign({}, a) }; render(); focusForm(); return; }
       if (act === 'del' && a) {
-        if (!window.confirm(t('هنشيل «' + (a.title || '') + '» من قائمة أجهزتك على الجهاز ده. تمام؟',
+        if (!window.confirm(t('سنحذف «' + (a.title || '') + '» من قائمة أجهزتك على هذا الجهاز. هل أنت متأكد؟',
                              'This will remove "' + (a.title || '') + '" from your list on this device. Continue?'))) return;
-        O.remove(a.id); ui.msg = t('اتشال من القائمة.', 'Removed from your list.'); render(); return;
+        O.remove(a.id); ui.msg = t('حُذف من القائمة.', 'Removed from your list.'); render(); return;
       }
       if (act === 'doc-del' && a) {
         const i = Number(b.getAttribute('data-i'));
@@ -477,15 +477,15 @@
         O.update(a.id, { remindersOff: off });
         const r = RULE(rid);
         ui.msg = act === 'rem-off'
-          ? t('وقّفنا تذكير «' + t(r.ar, r.en) + '» للجهاز ده.', 'Reminder "' + t(r.ar, r.en) + '" is now off for this appliance.')
-          : t('رجّعنا التذكير.', 'Reminder switched back on.');
+          ? t('أوقفنا تذكير «' + t(r.ar, r.en) + '» لهذا الجهاز.', 'Reminder "' + t(r.ar, r.en) + '" is now off for this appliance.')
+          : t('أعدنا تفعيل التذكير.', 'Reminder switched back on.');
         render(); return;
       }
       if (act === 'rem-done' && a) {
         const rid = b.getAttribute('data-rule');
         setRuleCfg(a, rid, { last: todayISO() });
         const r = RULE(rid), st = reminderState(O.get(a.id), r);
-        ui.msg = t('سجّلناها النهاردة، الموعد الجاى ' + A.date(st.due) + '.', 'Recorded as done today, next one due ' + A.date(st.due) + '.');
+        ui.msg = t('سجّلناها اليوم، والموعد القادم ' + A.date(st.due) + '.', 'Recorded as done today, next one due ' + A.date(st.due) + '.');
         render(); return;
       }
     });
@@ -507,7 +507,7 @@
         const docs = (a.docs || []).concat([{ name: file.name, at: new Date().toISOString() }]);
         O.update(a.id, { docs: docs });
         el.value = '';
-        ui.msg = t('سجّلنا اسم الملف «' + file.name + '» كمرجع، الملف نفسه ما اترفعش.',
+        ui.msg = t('سجّلنا اسم الملف «' + file.name + '» مرجعاً، ولم يُرفع الملف نفسه.',
                    'Recorded the file name "' + file.name + '" as a reference. The file itself was not uploaded.');
         render();
       }
@@ -544,7 +544,7 @@
         notes: String(fd.get('notes') || '').trim(),
       };
       if (!rec.title) {
-        ui.msg = t('اكتب اسم الجهاز الأول.', 'Please give the appliance a name first.');
+        ui.msg = t('اكتب اسم الجهاز أولاً.', 'Please give the appliance a name first.');
         render(); focusForm(); return;
       }
       if (rec.seller === 'sadko') rec.sellerName = '';

@@ -76,7 +76,7 @@
 
     const BUILTIN = () => [
       { k: 'cod', l: t('الدفع عند الاستلام', 'Cash on delivery'),
-        d: t('بتدفع للمندوب وقت التسليم. متاح داخل مناطق التوصيل.', 'Pay the courier on delivery. Available inside our delivery areas.'), ok: true },
+        d: t('تدفع للمندوب عند التسليم. متاح داخل مناطق التوصيل.', 'Pay the courier on delivery. Available inside our delivery areas.'), ok: true },
       { k: 'bank', l: t('تحويل بنكى', 'Bank transfer'),
         d: t('سترسل لك خدمة العملاء بيانات الحساب بعد تأكيد الطلب.', 'Customer care will send you the account details after confirming the order.'), ok: true },
       { k: 'showroom', l: t('الدفع فى المعرض', 'Pay at a showroom'),
@@ -127,7 +127,7 @@
       const items = window.skCart.items();
       if (!items.length) {
         root.innerHTML = '<div class="panel">' + A.empty(
-          t('سلتك فارغة.', 'Your cart is empty.'), t('اتفضل على المتجر', 'Browse the shop'), A.P('shop.html')) + '</div>';
+          t('سلتك فارغة.', 'Your cart is empty.'), t('تفضّل بزيارة المتجر', 'Browse the shop'), A.P('shop.html')) + '</div>';
         return;
       }
       if (!Au.available) { root.innerHTML = offlineBox(items); return; }
@@ -219,7 +219,7 @@
       }
       const err = CODE && COUPON && !COUPON.ok ? COUPON.message : '';
       return '<form class="co-coupon mt16" id="coCoupon" novalidate>' +
-        '<label class="field__l" for="coCode">' + t('عندك كود خصم؟', 'Have a coupon code?') + '</label>' +
+        '<label class="field__l" for="coCode">' + t('هل لديك كود خصم؟', 'Have a coupon code?') + '</label>' +
         '<div class="co-coupon__row"><input class="input ltr" id="coCode" name="code" maxlength="40" autocomplete="off" spellcheck="false" value="' + esc(CODE) + '">' +
         '<button class="btn btn--teal btn--sm" type="submit">' + t('تطبيق', 'Apply') + '</button></div>' +
         '<div id="coCouponMsg">' + (err ? '<div class="note note--warn mt8 small">' + esc(err) + '</div>' : '') + '</div></form>';
@@ -251,10 +251,10 @@
       const p = (u && u.profile) || {};
       return '<div class="grid2"><div>' +
         (guest ? '<div class="panel"><p class="panel__sub" style="margin:0">' +
-            t('بتكمّل كزائر، من غير حساب. لو عندك حساب، ',
+            t('أنت تُكمل كزائر، دون حساب. وإن كان لديك حساب، ',
               'You are checking out as a guest, with no account. If you have an account, ') +
             '<a href="' + A.P('account.html') + '">' + t('سجّل دخولك', 'sign in') + '</a>' +
-            t(' وهتلاقى عنوانك محفوظاً وتقدر تتابع طلباتك.',
+            t(' وستجد عنوانك محفوظاً وتستطيع متابعة طلباتك.',
               ' to have your address remembered and to follow your orders.') +
           '</p></div>' : '') +
         '<div class="panel"><h2 class="panel__h">' + t('بيانات التوصيل', 'Delivery details') + '</h2>' +
@@ -282,7 +282,7 @@
               '<textarea class="textarea" name="address" maxlength="300" required>' + esc((u && u.address) || '') + '</textarea></label>' +
             '<div class="row">' +
               lbl('floor', t('الدور', 'Floor'), p.floor || '') +
-              '<label class="field"><span class="field__l">' + t('فيه أسانسير؟', 'Is there a lift?') + '</span>' +
+              '<label class="field"><span class="field__l">' + t('هل يوجد مصعد؟', 'Is there a lift?') + '</span>' +
                 '<select class="select" name="hasLift"><option value="yes"' + (p.hasLift ? ' selected' : '') + '>' + t('نعم', 'Yes') + '</option>' +
                 '<option value="no"' + (p.hasLift ? '' : ' selected') + '>' + t('لا', 'No') + '</option></select></label>' +
             '</div>' +
@@ -472,7 +472,7 @@
         '<div class="chips mt24" style="justify-content:center">' +
           '<a class="btn btn--teal" href="' + A.P('account.html') + '">' + t('اعرض طلباتى', 'View my orders') + '</a>' +
           (window.skFeature && !window.skFeature.on('appliances') ? '' :
-            '<a class="btn btn--ghost" href="' + appliancesHref + '">' + t('ضيفه لأجهزتى', 'Add to my appliances') + '</a>') +
+            '<a class="btn btn--ghost" href="' + appliancesHref + '">' + t('أضفه إلى أجهزتى', 'Add to my appliances') + '</a>') +
           '<a class="btn btn--ghost" href="tel:19140">' + t('اتصل 19140', 'Call 19140') + '</a>' +
         '</div></div>';
     }

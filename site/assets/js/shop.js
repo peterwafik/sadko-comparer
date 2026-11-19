@@ -644,7 +644,7 @@
     // category pages, which never had a search to retry.
     var emptyMsg = state.q
       ? t('لا توجد نتائج لهذا البحث، جرّب كلمة أخرى.', 'No results. Try another search.')
-      : t('لا يوجد منتجات فى هذا القسم حاليًا.', 'No products in this category yet.');
+      : t('لا توجد منتجات فى هذا القسم حاليًا.', 'No products in this category yet.');
     /* A category with nothing in it yet (no search, no filters narrowing it)
        is a section that is still being stocked: show the "coming soon" page
        rather than an empty grid. A search or filter that matches nothing

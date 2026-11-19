@@ -230,10 +230,10 @@
              different shop to complete the purchase. It adds to the site's own
              cart now, and checkout pushes the order into Ecwid. */
           (out ? '' : '<button class="btn btn--primary" id="btnAdd" type="button">' + t('أضف للسلة', 'Add to cart') + '</button>') +
-          (out ? '' : '<a class="btn btn--teal" id="btnBuy" href="' + A.P('checkout.html') + '">' + t('اشترى الآن', 'Buy now') + '</a>') +
+          (out ? '' : '<a class="btn btn--teal" id="btnBuy" href="' + A.P('checkout.html') + '">' + t('اشترِ الآن', 'Buy now') + '</a>') +
           '<a class="btn btn--teal" href="' + A.P('compare.html') + '?q=' + encodeURIComponent(cleanTitle(p.title)) + '">' + t('قارن الأسعار', 'Compare prices') + '</a>' +
           '<button class="btn btn--ghost" id="btnSave">' + (saved ? t('محفوظ ✓', 'Saved ✓') : t('احفظ', 'Save')) + '</button>' +
-          '<a class="btn btn--ghost" href="' + A.P('plan.html') + '?add=' + encodeURIComponent(p.id) + '">' + t('ضيفه لخطة', 'Add to a plan') + '</a>' +
+          '<a class="btn btn--ghost" href="' + A.P('plan.html') + '?add=' + encodeURIComponent(p.id) + '">' + t('أضفه إلى خطة', 'Add to a plan') + '</a>' +
         '</div>';
     }
     function cleanTitle(x) { return String(x).replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60); }
@@ -272,7 +272,7 @@
         const fits = bands.filter(x => cap.v >= x.b.min && cap.v <= x.b.max).map(x => x.n);
         rows.push([t('حجم الأسرة المناسب', 'Suits a household of'),
           fits.length ? (fits.length === 1 ? t('حوالى ' + fits[0] + ' أفراد', 'about ' + fits[0] + ' people')
-                                           : t('من ' + Math.min.apply(null, fits) + ' لـ ' + Math.max.apply(null, fits) + ' أفراد', Math.min.apply(null, fits) + '–' + Math.max.apply(null, fits) + ' people'))
+                                           : t('من ' + Math.min.apply(null, fits) + ' إلى ' + Math.max.apply(null, fits) + ' أفراد', Math.min.apply(null, fits) + '–' + Math.max.apply(null, fits) + ' people'))
                       : (cap.v < bands[0].b.min ? t('استخدام فردى أو خفيف', 'single person / light use') : t('أسرة كبيرة', 'a large household')), true]);
       }
       if (fam === 'ac') {
@@ -289,7 +289,7 @@
       rows.push([t('كفاءة الطاقة', 'Energy efficiency'),
         s.energy.cls ? t('درجة ' + s.energy.cls, 'Class ' + s.energy.cls)
         : s.energy.inverter ? t('انفرتر (موفر)', 'Inverter (efficient)')
-        : s.energy.saving ? t('الوصف بيذكر توفير', 'Description mentions saving') : null, !!(s.energy.cls || s.energy.saving)]);
+        : s.energy.saving ? t('يذكر الوصف توفيراً', 'Description mentions saving') : null, !!(s.energy.cls || s.energy.saving)]);
       if (s.f.doors) rows.push([t('عدد الأبواب', 'Doors'), A.num(s.f.doors), true]);
       if (s.f.rpm) rows.push([t('سرعة العصر', 'Spin speed'), A.num(s.f.rpm) + ' rpm', true]);
 
@@ -301,7 +301,7 @@
         return null;
       })();
 
-      return '<div class="panel"><h2 class="panel__h">' + t('مناسب لمين؟', 'Who is it for?') + '</h2>' +
+      return '<div class="panel"><h2 class="panel__h">' + t('لمن يناسب؟', 'Who is it for?') + '</h2>' +
         '<p class="panel__sub">' + t('قراءة عملية للمواصفات، لا قائمة أرقام.', 'A practical read of the specification, not a list of numbers.') + '</p>' +
         '<ul class="specs">' + rows.map(r =>
           '<li><span class="k">' + esc(r[0]) + '</span><span class="v' + (r[2] ? '' : ' unknown') + '">' +
@@ -315,8 +315,8 @@
       const d = s.dims || {};
       const prof = St.profile.get();
       const known = d.w || d.h || d.d;
-      return '<div class="panel"><h2 class="panel__h">' + t('هيدخل عندك؟', 'Will it fit?') + '</h2>' +
-        '<p class="panel__sub">' + t('اكتب المقاسات المتاحة عندك وهنقارنها بمقاس الجهاز. سيب ٥ سم على الأقل للتهوية.',
+      return '<div class="panel"><h2 class="panel__h">' + t('هل يتسع له المكان؟', 'Will it fit?') + '</h2>' +
+        '<p class="panel__sub">' + t('اكتب المقاسات المتاحة لديك وسنقارنها بمقاس الجهاز. اترك ٥ سم على الأقل للتهوية.',
           'Enter the space you have and we will compare it with the appliance. Leave at least 5 cm for ventilation.') + '</p>' +
         (known
           ? '<ul class="specs mt8"><li><span class="k">' + t('مقاس الجهاز', 'Appliance size') + '</span><span class="v">' +
@@ -343,7 +343,7 @@
       if (fails.length) {
         return '<div class="note" style="border-color:var(--bad);background:color-mix(in srgb,var(--bad) 8%,#fff)"><b>' +
           t('لن يناسب المساحة', 'It will not fit') + '</b><br>' +
-          fails.map(x => esc(x[2] + t(' الجهاز ' + d[x[1]] + ' سم والمتاح عندك ' + prof[x[0]] + ' سم.', ' is ' + d[x[1]] + ' cm but you have ' + prof[x[0]] + ' cm.'))).join('<br>') + '</div>';
+          fails.map(x => esc(x[2] + t(' الجهاز ' + d[x[1]] + ' سم والمتاح لديك ' + prof[x[0]] + ' سم.', ' is ' + d[x[1]] + ' cm but you have ' + prof[x[0]] + ' cm.'))).join('<br>') + '</div>';
       }
       if (tight.length) {
         return '<div class="note note--warn"><b>' + t('يناسب، لكن بالكاد', 'It fits, but only just') + '</b><br>' +
@@ -361,11 +361,11 @@
     function goodToKnow(p, s, peers) {
       const items = [];
       (s.notes || []).forEach(n => items.push({ k: 'hm', text: t(n.ar, n.en) }));
-      if (s.family === 'ac') items.push({ k: 'hm', text: t('التكييف محتاج تركيب متخصص وقاعدة خارجية، التركيب غالباً بتكلفة منفصلة.', 'An AC needs professional installation and an outdoor bracket. Installation is usually charged separately.') });
-      if (s.family === 'fridge' || s.family === 'freezer') items.push({ k: 'hm', text: t('سيب مسافة تهوية ٥–١٠ سم من ورا الجهاز ومن فوقه، وسيبه واقف ٤ ساعات قبل ما تشغّله بعد النقل.', 'Leave 5–10 cm of ventilation behind and above it, and let it stand for 4 hours after transport before switching on.') });
-      if (s.family === 'washer') items.push({ k: 'hm', text: t('محتاجة خرطوم مياه وصرف قريب، ومسمار الأمان لازم يتشال قبل أول غسلة.', 'Needs a water inlet and drain nearby, and the transit bolts must be removed before the first wash.') });
-      if (s.family === 'cooker') items.push({ k: 'hm', text: t('البوتاجاز محتاج وصلة غاز وفنى معتمد، متركبوش بنفسك.', 'A cooker needs a gas connection fitted by an approved technician. Do not install it yourself.') });
-      if (s.f.warranty) items.push({ k: 'ok', text: t('الوصف بيذكر ضمان ' + s.f.warranty + ' سنة، اطلب كارت الضمان والفاتورة وقت الاستلام.', 'The description mentions a ' + s.f.warranty + '-year warranty. Ask for the warranty card and invoice on delivery.') });
+      if (s.family === 'ac') items.push({ k: 'hm', text: t('يحتاج التكييف إلى تركيب متخصص وقاعدة خارجية، وغالباً ما يكون التركيب بتكلفة منفصلة.', 'An AC needs professional installation and an outdoor bracket. Installation is usually charged separately.') });
+      if (s.family === 'fridge' || s.family === 'freezer') items.push({ k: 'hm', text: t('اترك مسافة تهوية ٥–١٠ سم خلف الجهاز وفوقه، واتركه قائماً ٤ ساعات قبل تشغيله بعد النقل.', 'Leave 5–10 cm of ventilation behind and above it, and let it stand for 4 hours after transport before switching on.') });
+      if (s.family === 'washer') items.push({ k: 'hm', text: t('تحتاج إلى خرطوم مياه وصرف قريب، ويجب نزع مسمار الأمان قبل أول غسلة.', 'Needs a water inlet and drain nearby, and the transit bolts must be removed before the first wash.') });
+      if (s.family === 'cooker') items.push({ k: 'hm', text: t('يحتاج البوتاجاز إلى وصلة غاز وفنى معتمد، فلا تركّبه بنفسك.', 'A cooker needs a gas connection fitted by an approved technician. Do not install it yourself.') });
+      if (s.f.warranty) items.push({ k: 'ok', text: t('يذكر الوصف ضماناً لمدة ' + s.f.warranty + ' سنة، فاطلب بطاقة الضمان والفاتورة عند الاستلام.', 'The description mentions a ' + s.f.warranty + '-year warranty. Ask for the warranty card and invoice on delivery.') });
       else items.push({ k: 'hm', text: t('مدة الضمان غير مذكورة هنا، اسأل عنها قبل الشراء واحتفظ بالفاتورة.', 'Warranty length is not stated here. Ask before buying and keep the invoice.') });
 
       // "a cheaper model does nearly the same job" — only when it is genuinely true
@@ -416,14 +416,14 @@
         '<ul class="specs">' +
           '<li><span class="k">' + t('استهلاك تقديرى', 'Estimated use') + '</span><span class="v">' + A.num(est.kwh) + ' ' + t('ك.و.س / سنة', 'kWh / year') + '</span></li>' +
           '<li><span class="k">' + t('تقريباً فى السنة', 'Roughly per year') + '</span><span class="v">' + A.money(year) + '</span></li>' +
-          '<li><span class="k">' + t('على ٥ سنين', 'Over 5 years') + '</span><span class="v">' + A.money(five) + '</span></li>' +
-          '<li><span class="k">' + t('سعر الشراء + ٥ سنين كهربا', 'Purchase + 5 years of power') + '</span><span class="v">' + A.money(p.price + five) + '</span></li>' +
+          '<li><span class="k">' + t('على مدى ٥ سنوات', 'Over 5 years') + '</span><span class="v">' + A.money(five) + '</span></li>' +
+          '<li><span class="k">' + t('سعر الشراء + كهرباء ٥ سنوات', 'Purchase + 5 years of power') + '</span><span class="v">' + A.money(p.price + five) + '</span></li>' +
         '</ul>' +
         (avg ? '<div class="note ' + (diff > 0 ? 'note--info' : 'note--soft') + ' mt16">' +
           (diff > 0 ? t('أوفر من متوسط الفئة بحوالى ' + A.money(diff) + ' فى السنة.', 'About ' + A.money(diff) + ' a year cheaper to run than the category average.')
                     : t('استهلاكه أعلى من متوسط الفئة بحوالى ' + A.money(-diff) + ' فى السنة.', 'About ' + A.money(-diff) + ' a year more expensive to run than the category average.')) +
           '</div>' : '') +
-        '<label class="field mt16" style="max-width:230px"><span class="field__l">' + t('سعر الكيلوواط عندك', 'Your electricity rate') + '</span>' +
+        '<label class="field mt16" style="max-width:230px"><span class="field__l">' + t('سعر الكيلوواط لديك', 'Your electricity rate') + '</span>' +
           '<input class="input" id="tariff" type="number" step="0.05" min="0.2" max="10" value="' + tariff + '">' +
           '<span class="field__hint">' + t('جنيه لكل ك.و.س، غيّره حسب شريحتك.', 'EGP per kWh. Change it to match your tariff band.') + '</span></label>' +
         '<div class="note note--soft mt16 small">' + t(
@@ -555,13 +555,13 @@
           '<details class="fold2"><summary>' + t('تفاصيل إضافية (اختيارى)', 'More details (optional)') + '</summary>' +
             '<div class="row">' +
               '<label class="field"><span class="field__l">' + t('منذ متى وأنت تستخدمه؟', 'How long have you owned it?') + '</span>' +
-                '<select class="select" name="owned">' + optList(['أقل من شهر|Under a month', 'من شهر لـ ٦ شهور|1 to 6 months', 'من ٦ شهور لسنة|6 to 12 months', 'أكتر من سنة|Over a year']) + '</select></label>' +
+                '<select class="select" name="owned">' + optList(['أقل من شهر|Under a month', 'من شهر إلى ٦ شهور|1 to 6 months', 'من ٦ شهور إلى سنة|6 to 12 months', 'أكثر من سنة|Over a year']) + '</select></label>' +
               '<label class="field"><span class="field__l">' + t('عدد أفراد المنزل', 'Household size') + '</span>' +
                 '<input class="input" type="number" name="people" min="1" max="15" placeholder="-"></label>' +
             '</div><div class="row">' +
-              '<label class="field"><span class="field__l">' + t('صوته عالى؟', 'Is it noisy?') + '</span><select class="select" name="noise">' + optList(['هادى|Quiet', 'عادى|Normal', 'صوته عالى|Loud']) + '</select></label>' +
-              '<label class="field"><span class="field__l">' + t('استهلاك الكهربا', 'Energy use') + '</span><select class="select" name="energy">' + optList(['موفر|Economical', 'عادى|Average', 'عالى|High']) + '</select></label>' +
-              '<label class="field"><span class="field__l">' + t('التركيب كان سهل؟', 'Was installation easy?') + '</span><select class="select" name="install">' + optList(['سهل|Easy', 'محتاج فنى|Needed a technician', 'صعب|Difficult']) + '</select></label>' +
+              '<label class="field"><span class="field__l">' + t('هل صوته مرتفع؟', 'Is it noisy?') + '</span><select class="select" name="noise">' + optList(['هادئ|Quiet', 'عادى|Normal', 'مرتفع الصوت|Loud']) + '</select></label>' +
+              '<label class="field"><span class="field__l">' + t('استهلاك الكهرباء', 'Energy use') + '</span><select class="select" name="energy">' + optList(['موفر|Economical', 'عادى|Average', 'مرتفع|High']) + '</select></label>' +
+              '<label class="field"><span class="field__l">' + t('هل كان التركيب سهلاً؟', 'Was installation easy?') + '</span><select class="select" name="install">' + optList(['سهل|Easy', 'يحتاج إلى فنى|Needed a technician', 'صعب|Difficult']) + '</select></label>' +
             '</div></details>' +
           '<div class="fold__send"><button class="btn btn--teal" type="submit">' + t('أرسل للمراجعة', 'Submit for review') + '</button>' +
             '<span class="tiny muted">' + t('يُراجَع قبل النشر.', 'Checked before it is published.') + '</span></div>' +
@@ -570,7 +570,7 @@
           mine.map(r => '<div class="note note--soft mt8"><b>' + '★'.repeat(Number(r.stars) || 0) + '</b> ' +
             [r.owned, r.people ? t(r.people + ' أفراد', r.people + ' people') : '', r.noise, r.energy].filter(Boolean).map(esc).join(' · ') +
             (r.text ? '<br>' + esc(r.text) : '') +
-            ' <button class="btn btn--quiet btn--sm" data-delrev="' + esc(r.id) + '">' + t('امسح', 'Delete') + '</button></div>').join('') + '</div>' : '');
+            ' <button class="btn btn--quiet btn--sm" data-delrev="' + esc(r.id) + '">' + t('احذف', 'Delete') + '</button></div>').join('') + '</div>' : '');
       return fold('rev', t('تقييمات المستخدمين', 'Owner reviews'), meta, t('اكتب تقييماً', 'Write a review'), body);
     }
 
@@ -587,7 +587,7 @@
             '<span class="tiny muted">' + t('للرد الفورى اتصل على 19140.', 'For an immediate answer call 19140.') + '</span></div></form>' +
         (mine.length ? '<div class="fold__mine">' + mine.map(q => '<div class="note note--soft mt8">' + esc(q.text) +
           ' <span class="badge">' + t('فى انتظار الرد', 'awaiting answer') + '</span>' +
-          ' <button class="btn btn--quiet btn--sm" data-delq="' + esc(q.id) + '">' + t('امسح', 'Delete') + '</button></div>').join('') + '</div>' : '');
+          ' <button class="btn btn--quiet btn--sm" data-delq="' + esc(q.id) + '">' + t('احذف', 'Delete') + '</button></div>').join('') + '</div>' : '');
       return fold('qa', t('اسألنا عن هذا المنتج', 'Ask us about this product'), meta, t('اسأل سؤالاً', 'Ask a question'), body);
     }
 

@@ -43,7 +43,7 @@ function mountGuide(container, api, sections) {
     dockTitle: l => `اضغط للانتقال مباشرة إلى ${l}، وستضيء كل علامات الأجهزة`,
     dockBtnAria: l => `انتقل إلى ${l} وشاهد كل أجهزتها المتاحة للشراء`,
     helpMark: '؟', helpTitle: 'كيف أستخدم الصفحة؟', helpAria: 'اعرض شرح استخدام الصفحة',
-    tourAria: 'شرح استخدام الصفحة', close: 'إغلاق', skip: 'تخطّى الشرح',
+    tourAria: 'شرح استخدام الصفحة', close: 'إغلاق', skip: 'تخطَّ الشرح',
     prev: 'السابق', next: 'التالى', done: 'حسنًا، لنبدأ الجولة',
   };
 
@@ -149,7 +149,7 @@ function mountGuide(container, api, sections) {
       body: () => window.skModeBar
         ? (EN
           ? 'Press any room inside this house to jump to its best view. Any time you like, press “Shop” beside it for the usual product list; “Home” at the top of the page brings you back here.'
-          : 'اضغط على أي غرفة داخل هذا البيت لتنتقل مباشرة إلى أفضل لقطة فيها. وفي أي وقت اضغط «المتجر» بجانبه لتصل إلى قائمة المنتجات العادية، و«الرئيسية» أعلى الصفحة ترجعك إلى هنا.')
+          : 'اضغط على أي غرفة داخل هذا البيت لتنتقل مباشرة إلى أفضل لقطة فيها. وفي أي وقت اضغط «المتجر» بجانبه لتصل إلى قائمة المنتجات العادية، و«الرئيسية» أعلى الصفحة تعيدك إلى هنا.')
         : EN
         // No longer mentions the side dot rail: index.html passes route:false,
         // so those dots do not exist. A walkthrough that points at absent

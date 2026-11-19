@@ -22,12 +22,12 @@
       "id": "nbe-instalments", "slot": "hero", "accent": "amber",
       "title": "تقسيط ٦ شهور بدون فوائد",
       "titleEn": "6 months interest-free instalments",
-      "sub": "لعملاء كارت مشتريات البنك الأهلى",
+      "sub": "لعملاء بطاقة مشتريات البنك الأهلى",
       "subEn": "For National Bank of Egypt purchase-card holders",
       "href": "contact.html",
       "image": "assets/img/highlights/hero-feb.jpg",
       "art": "wide",
-      "alt": "عرض صادكو: تقسيط ٦ شهور بدون فوائد لعملاء كارت مشتريات البنك الأهلى",
+      "alt": "عرض صادكو: تقسيط ٦ شهور بدون فوائد لعملاء بطاقة مشتريات البنك الأهلى",
       "altEn": "SADKO offer: 6 months interest-free instalments for NBE purchase-card holders"
     },
     {
@@ -54,12 +54,12 @@
     },
     {
       "id": "delivery-tile", "slot": "slot", "accent": "teal",
-      "title": "مهما كان مكانك هانوصل لك",
+      "title": "مهما كان مكانك سنصل إليك",
       "titleEn": "Wherever you are, we deliver",
       "href": "delivery.html",
       "image": "assets/img/highlights/tile-delivery.jpg",
       "art": "square",
-      "alt": "توصيل صادكو: مهما كان مكانك هانوصل لك",
+      "alt": "توصيل صادكو: مهما كان مكانك سنصل إليك",
       "altEn": "SADKO delivery: wherever you are, we deliver"
     },
     {
@@ -67,7 +67,7 @@
       "title": "ثلاجة كريازى سوليتير إليجنت ٣٧٠ لتر",
       "titleEn": "Kiriazi Solitaire Elegant 370L refrigerator",
       "sub": "جديد: بمقبض جانبي", "subEn": "New: side handle",
-      "cta": "شوف المنتج", "ctaEn": "See the product",
+      "cta": "شاهد المنتج", "ctaEn": "See the product",
       "href": "product.html?id=837495061",
       "image": "assets/img/highlights/tile-preee.jpg",
       "art": "square",

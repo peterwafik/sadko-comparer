@@ -2075,18 +2075,18 @@ async function readJson(req, limit = 40000) {
 /* Error codes -> bilingual, non-leaky messages. */
 const AUTH_MSG = {
   'bad-email':      ['اكتب بريداً إلكترونياً صحيحاً.', 'Enter a valid email address.'],
-  'password-short': ['كلمة السر لازم تكون ٨ حروف على الأقل.', 'Password must be at least 8 characters.'],
-  'password-weak':  ['كلمة السر لازم تحتوى على حروف وأرقام.', 'Password must contain both letters and numbers.'],
+  'password-short': ['يجب أن تتكون كلمة السر من ٨ أحرف على الأقل.', 'Password must be at least 8 characters.'],
+  'password-weak':  ['يجب أن تحتوى كلمة السر على حروف وأرقام.', 'Password must contain both letters and numbers.'],
   'bad-name':       ['اكتب اسمك.', 'Please enter your name.'],
   'bad-phone':      ['رقم الهاتف غير صحيح.', 'That mobile number does not look right.'],
   'email-taken':    ['هذا البريد الإلكترونى مسجَّل من قبل. سجّل دخولك.', 'That email is already registered. Sign in instead.'],
   'bad-credentials':['البريد الإلكترونى أو كلمة المرور غير صحيحة.', 'Wrong email or password.'],
   'too-many':       ['محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة.', 'Too many attempts. Please wait a few minutes and try again.'],
-  'empty-cart':     ['السلة فاضية.', 'Your cart is empty.'],
+  'empty-cart':     ['السلة فارغة.', 'Your cart is empty.'],
   'too-many-items': ['عدد الأصناف كبير جداً.', 'Too many items in one order.'],
-  'no-user':        ['لازم تسجّل دخولك الأول.', 'Please sign in first.'],
+  'no-user':        ['يجب تسجيل الدخول أولاً.', 'Please sign in first.'],
   'no-home':        ['هذا المكان غير موجود.', 'That place was not found.'],
-  'too-many-homes': ['وصلت للحد الأقصى من الأماكن.', 'You have reached the maximum number of places.'],
+  'too-many-homes': ['وصلت إلى الحد الأقصى من الأماكن.', 'You have reached the maximum number of places.'],
   'no-password':    ['هذا الحساب يسجّل الدخول عبر جوجل، ولا توجد كلمة مرور لتغييرها.', 'This account signs in with a provider. There is no password to change.'],
   'bad-identity':   ['بيانات الدخول ناقصة.', 'Incomplete sign-in details.'],
   'bad-json':       ['طلب غير صالح.', 'Malformed request.'],
@@ -2920,13 +2920,13 @@ export async function handle(req, res) {
   if (u.pathname === '/api/compare') {
     const q = (u.searchParams.get('q') || '').trim();
     const lang = u.searchParams.get('lang') === 'en' ? 'en' : 'ar';
-    if (q.length < 2) return json(200, { error: lang === 'en' ? 'Type a product name first' : 'اكتب اسم الجهاز الأول' });
+    if (q.length < 2) return json(200, { error: lang === 'en' ? 'Type a product name first' : 'اكتب اسم الجهاز أولاً' });
     try {
       return json(200, await compare(q, +u.searchParams.get('min') || 0,
         +u.searchParams.get('max') || 0, u.searchParams.get('discover') !== '0', lang,
         parseOverride(u.searchParams)));
     } catch (e) {
-      return json(500, { error: lang === 'en' ? 'The engine hit a problem. Try again' : 'المحرك وقع فى مشكلة. جرّب تانى',
+      return json(500, { error: lang === 'en' ? 'The engine hit a problem. Try again' : 'واجه المحرك مشكلة. حاول مرة أخرى',
         detail: String(e.message || e) });
     }
   }
@@ -2968,7 +2968,7 @@ export async function handle(req, res) {
     try {
       const { domain, name } = JSON.parse(body || '{}');
       const d = String(domain || '').replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
-      if (!d.includes('.')) return json(400, { error: 'اكتب دومين صحيح (مثال: store.com.eg)' });
+      if (!d.includes('.')) return json(400, { error: 'اكتب نطاقاً صحيحاً (مثال: store.com.eg)' });
       const reg = await loadRegistry();
       if (reg.stores.some(s => s.domain === d)) return json(200, { ok: true, note: 'موجود بالفعل' });
       const store = await probeDomain(d);
@@ -3039,7 +3039,7 @@ export async function handle(req, res) {
       const M = {
         'bad-name': ['اكتب اسمك كاملاً.', 'Please enter your full name.'],
         'bad-email': ['اكتب بريداً إلكترونياً صحيحاً. نسجّل الطلب عليه.', 'Enter a valid email. The order is filed under it.'],
-        'bad-phone': ['اكتب رقم موبايل مصرى صحيح. التوصيل بيتم بالتليفون.', 'Enter a valid Egyptian mobile number. Delivery is arranged by phone.'],
+        'bad-phone': ['اكتب رقم موبايل مصرياً صحيحاً. يُنسَّق التوصيل عبر الهاتف.', 'Enter a valid Egyptian mobile number. Delivery is arranged by phone.'],
         'bad-governorate': ['اختر المحافظة.', 'Choose your governorate.'],
         'bad-address': ['اكتب العنوان بالتفصيل.', 'Please write the address in full.'],
         'bad-payment': ['اختر طريقة الدفع.', 'Choose a payment method.'],
@@ -3228,7 +3228,7 @@ export async function handle(req, res) {
       'bad-code': ['الكود غير صحيح. اكتب الكود الحالى من التطبيق.', 'That code is not right. Enter the current code from the app.'],
       'no-session': ['انتهت الجلسة. سجّل الدخول من جديد.', 'Your session ended. Please sign in again.'],
       'wrong-stage': ['انتهت الجلسة. سجّل الدخول من جديد.', 'Your session ended. Please sign in again.'],
-      'too-short': ['كلمة المرور لازم تكون ١٢ حرفاً على الأقل.', 'The password must be at least 12 characters.'],
+      'too-short': ['يجب أن تتكون كلمة المرور من ١٢ حرفاً على الأقل.', 'The password must be at least 12 characters.'],
       'too-long': ['كلمة المرور طويلة جداً.', 'That password is too long.'],
       'contains-email': ['لا تستخدم بريدك داخل كلمة المرور.', 'Do not use your email name in the password.'],
       'too-common': ['كلمة المرور سهلة التخمين. اختر كلمة أخرى.', 'That password is too easy to guess. Choose another.'],
@@ -3410,8 +3410,8 @@ export async function handle(req, res) {
       const FORM_MSG = {
         'bad-title': ['اكتب اسم المنتج.', 'Enter the product name.'],
         'bad-price': ['السعر غير صحيح.', 'That price is not valid.'],
-        'was-below-price': ['السعر قبل الخصم لازم يكون أعلى من السعر الحالى.', 'The was-price must be higher than the price.'],
-        'bad-quantity': ['الكمية لازم تكون رقماً صحيحاً.', 'Stock must be a whole number.'],
+        'was-below-price': ['يجب أن يكون السعر قبل الخصم أعلى من السعر الحالى.', 'The was-price must be higher than the price.'],
+        'bad-quantity': ['يجب أن تكون الكمية عدداً صحيحاً.', 'Stock must be a whole number.'],
         'bad-category': ['اختر القسم.', 'Choose a category.'],
         'bad-code': ['الكود من ٣ إلى ٤٠ حرفاً أو رقماً، بدون مسافات.', 'Codes are 3 to 40 letters or digits, no spaces.'],
         'bad-type': ['نوع الخصم غير معروف.', 'Unknown discount type.'],
@@ -3953,14 +3953,14 @@ export async function handle(req, res) {
         const ext = m[2] === 'jpeg' ? 'jpg' : m[2];
         const buf = Buffer.from(m[3], 'base64');
         // Vercel refuses request bodies over 4.5 MB, and base64 adds a third: 3 MB is the real ceiling.
-        if (buf.length > 3_000_000) return json(413, { error: 'too-large', message: lang === 'en' ? 'Image must be under 3MB.' : 'الصورة لازم تكون أقل من ٣ ميجا.' });
+        if (buf.length > 3_000_000) return json(413, { error: 'too-large', message: lang === 'en' ? 'Image must be under 3MB.' : 'يجب أن يكون حجم الصورة أقل من ٣ ميجا.' });
         /* Stored in the database, not on disk: a Vercel function has no disk
            that outlives the request. putUpload writes its own audit entry.
            Served back by the /data/uploads/ route. */
         const name = 'p' + Date.now().toString(36) + randBytesHex(4) + '.' + ext;
         try { await cadm.putUpload({ name, mime: m[1], bytes: buf, actor }); }
         catch (e) {
-          if (e && e.code === 'too-large') return json(413, { error: 'too-large', message: lang === 'en' ? 'Image must be under 3MB.' : 'الصورة لازم تكون أقل من ٣ ميجا.' });
+          if (e && e.code === 'too-large') return json(413, { error: 'too-large', message: lang === 'en' ? 'Image must be under 3MB.' : 'يجب أن يكون حجم الصورة أقل من ٣ ميجا.' });
           return json(400, { error: 'bad-image', message: lang === 'en' ? 'Send a PNG/JPG/WebP image.' : 'أرسل صورة PNG/JPG/WebP.' });
         }
         return json(200, { ok: true, url: 'data/uploads/' + name });
@@ -4270,7 +4270,7 @@ export async function handle(req, res) {
           console.warn('[auth] oauth rejected:', v.error);
           return json(401, { error: v.error, message: lang === 'en'
             ? 'We could not verify that sign-in. Please try again.'
-            : 'مقدرناش نتأكد من تسجيل الدخول ده. جرّب تانى.' });
+            : 'تعذّر التحقق من تسجيل الدخول هذا. حاول مرة أخرى.' });
         }
         const r = await db.signInWithIdentity(v.identity);
         if (r.error === 'email-unverified') return json(409, { error: r.error, message: lang === 'en'

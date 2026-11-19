@@ -141,7 +141,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('empty').hidden = items.length > 0;
     document.getElementById('heroMeta').textContent = items.length
       ? (skCart.count() + t(' قطعة، إجمالى ', ' items, total ') + fmt(skCart.total()) + t(' جنيه', ' EGP'))
-      : t('فاضية لا شىء بعد', 'Still empty');
+      : t('لا تزال فارغة', 'Still empty');
     box.innerHTML = '';
     items.forEach(i => {
       const el = document.createElement('div');
@@ -150,7 +150,7 @@ document.addEventListener('DOMContentLoaded', () => {
         '<img src="' + (i.image||'') + '" alt="">' +
         '<div><h3></h3><span class="p">' + fmt((i.price||0)*i.qty) + t(' جنيه', ' EGP') + '</span>' +
           '<span class="qty"><button type="button" data-d="-1">−</button><b>' + i.qty + '</b><button type="button" data-d="1"' + (i.max != null && i.qty >= i.max ? ' disabled' : '') + '>+</button></span>' +
-          (i.max != null && i.qty >= i.max ? '<span class="small">' + t('وصلت للكمية المتاحة بالمخزن (' + i.max + ')', 'Maximum available in stock (' + i.max + ')') + '</span>' : '') +
+          (i.max != null && i.qty >= i.max ? '<span class="small">' + t('بلغت الكمية المتاحة فى المخزن (' + i.max + ')', 'Maximum available in stock (' + i.max + ')') + '</span>' : '') +
         '</div>' +
         '<button class="rm" type="button">' + t('احذف', 'Remove') + '</button>';
       el.querySelector('h3').textContent = clean(i.title);

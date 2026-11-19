@@ -288,7 +288,7 @@
   function scopeNote() {
     return EN()
       ? 'Saved on this device only, no account needed. Clearing your browser data will remove it.'
-      : 'محفوظ على هذا الجهاز فقط، من غير حساب. لو مسحت بيانات المتصفح هيتمسح.';
+      : 'محفوظ على هذا الجهاز فقط، دون حساب. وإذا مسحت بيانات المتصفح فسيُحذف.';
   }
 
   window.skStore = { saved, plans, owned, profile, qa, reviews, dismiss, encodePlan, decodePlan, scopeNote, STATUS, uid, keys: K };

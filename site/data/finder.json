@@ -60,7 +60,7 @@
             {
               "value": 8,
               "label": {
-                "ar": "أكتر من ٦",
+                "ar": "أكثر من ٦",
                 "en": "More than 6"
               }
             }
@@ -121,7 +121,7 @@
             {
               "value": "low",
               "label": {
-                "ar": "لا يفرق كثيراً",
+                "ar": "لا يهم كثيراً",
                 "en": "Not a big deal"
               }
             }
@@ -133,7 +133,7 @@
           "role": "score",
           "spec": "features",
           "label": {
-            "ar": "الفريزر الكبير مهم؟",
+            "ar": "هل الفريزر الكبير مهم؟",
             "en": "Is a large freezer important?"
           },
           "options": [
@@ -163,7 +163,7 @@
           "role": "score",
           "spec": "color",
           "label": {
-            "ar": "فيه لون تفضله؟",
+            "ar": "هل تفضّل لوناً معيناً؟",
             "en": "Any preferred finish?"
           },
           "options": [
@@ -177,7 +177,7 @@
             {
               "value": "silver",
               "label": {
-                "ar": "سيلفر / ستانلس",
+                "ar": "فضى / ستانلس",
                 "en": "Silver / stainless"
               }
             },
@@ -260,7 +260,7 @@
             {
               "value": 8,
               "label": {
-                "ar": "أكتر من ٦",
+                "ar": "أكثر من ٦",
                 "en": "More than 6"
               }
             }
@@ -313,7 +313,7 @@
             {
               "value": "low",
               "label": {
-                "ar": "لا يفرق كثيراً",
+                "ar": "لا يهم كثيراً",
                 "en": "Not a big deal"
               }
             }
@@ -358,7 +358,7 @@
             "en": "How many people in the household?"
           },
           "hint": {
-            "ar": "السعة بالكيلو بتتحدد بعدد الأفراد وعدد الغسلات فى الأسبوع.",
+            "ar": "تتحدد السعة بالكيلو بعدد الأفراد وعدد الغسلات فى الأسبوع.",
             "en": "Drum size in kg follows household size and how often you wash."
           },
           "options": [
@@ -386,7 +386,7 @@
             {
               "value": 8,
               "label": {
-                "ar": "أكتر من ٦",
+                "ar": "أكثر من ٦",
                 "en": "More than 6"
               }
             }
@@ -402,7 +402,7 @@
             "en": "Available space"
           },
           "hint": {
-            "ar": "الغسالة محتاجة مساحة للخراطيم ورا الجهاز.",
+            "ar": "تحتاج الغسالة إلى مساحة للخراطيم خلف الجهاز.",
             "en": "Leave room behind the machine for hoses."
           }
         },
@@ -422,21 +422,21 @@
           "role": "score",
           "spec": "features",
           "label": {
-            "ar": "تفضل تحميل من قدام ولا من فوق؟",
+            "ar": "هل تفضّل التحميل من الأمام أم من الأعلى؟",
             "en": "Front loading or top loading?"
           },
           "options": [
             {
               "value": "any",
               "label": {
-                "ar": "مش فارق",
+                "ar": "لا فرق",
                 "en": "Either"
               }
             },
             {
               "value": "front",
               "label": {
-                "ar": "من قدام",
+                "ar": "من الأمام",
                 "en": "Front"
               },
               "prefer": [
@@ -446,7 +446,7 @@
             {
               "value": "top",
               "label": {
-                "ar": "من فوق",
+                "ar": "من الأعلى",
                 "en": "Top"
               },
               "prefer": [
@@ -482,7 +482,7 @@
             {
               "value": "low",
               "label": {
-                "ar": "لا يفرق كثيراً",
+                "ar": "لا يهم كثيراً",
                 "en": "Not a big deal"
               }
             }
@@ -527,7 +527,7 @@
             "en": "How far will you sit from the screen?"
           },
           "hint": {
-            "ar": "المقاس المناسب بيعتمد على المسافة أكتر من أى حاجة تانية.",
+            "ar": "يعتمد المقاس المناسب على المسافة أكثر من أى شىء آخر.",
             "en": "Viewing distance drives screen size more than anything else."
           },
           "options": [
@@ -567,7 +567,7 @@
             {
               "value": 5,
               "label": {
-                "ar": "أكتر من ٤ متر",
+                "ar": "أكثر من ٤ أمتار",
                 "en": "Over 4 m"
               },
               "range": [
@@ -593,7 +593,7 @@
           "role": "score",
           "spec": "features",
           "label": {
-            "ar": "محتاج تطبيقات (نتفليكس، يوتيوب)؟",
+            "ar": "هل تحتاج إلى تطبيقات (نتفليكس، يوتيوب)؟",
             "en": "Do you need apps (Netflix, YouTube)?"
           },
           "options": [
@@ -629,14 +629,14 @@
             {
               "value": "any",
               "label": {
-                "ar": "مش فارق",
+                "ar": "لا فرق",
                 "en": "No preference"
               }
             },
             {
               "value": "4k",
               "label": {
-                "ar": "4K لو أمكن",
+                "ar": "4K إن أمكن",
                 "en": "Prefer 4K"
               },
               "prefer": [
@@ -708,7 +708,7 @@
           "role": "score",
           "spec": "features",
           "label": {
-            "ar": "محتاج تدفئة فى الشتا؟",
+            "ar": "هل تحتاج إلى تدفئة فى الشتاء؟",
             "en": "Do you need heating in winter?"
           },
           "options": [
@@ -725,7 +725,7 @@
             {
               "value": "no",
               "label": {
-                "ar": "لا، بارد بس",
+                "ar": "لا، بارد فقط",
                 "en": "No, cooling only"
               }
             }
@@ -762,7 +762,7 @@
             {
               "value": "low",
               "label": {
-                "ar": "لا يفرق كثيراً",
+                "ar": "لا يهم كثيراً",
                 "en": "Not a big deal"
               }
             }
@@ -848,7 +848,7 @@
           "role": "score",
           "spec": "capacity",
           "label": {
-            "ar": "بيستخدمه كام فرد؟",
+            "ar": "كم فرداً يستخدمه؟",
             "en": "How many people will use it?"
           },
           "options": [
@@ -877,7 +877,7 @@
             {
               "value": 6,
               "label": {
-                "ar": "٥ فأكتر",
+                "ar": "٥ فأكثر",
                 "en": "5+"
               },
               "range": [
@@ -932,7 +932,7 @@
           "role": "score",
           "spec": "capacity",
           "label": {
-            "ar": "بيستخدمه كام فرد؟",
+            "ar": "كم فرداً يستخدمه؟",
             "en": "How many people will use it?"
           },
           "options": [
@@ -961,7 +961,7 @@
             {
               "value": 6,
               "label": {
-                "ar": "٥ فأكتر",
+                "ar": "٥ فأكثر",
                 "en": "5+"
               },
               "range": [
@@ -1026,7 +1026,7 @@
           "role": "score",
           "spec": "color",
           "label": {
-            "ar": "فيه لون تفضله؟",
+            "ar": "هل تفضّل لوناً معيناً؟",
             "en": "Any preferred colour?"
           },
           "options": [
@@ -1040,7 +1040,7 @@
             {
               "value": "silver",
               "label": {
-                "ar": "سيلفر / ستانلس",
+                "ar": "فضى / ستانلس",
                 "en": "Silver / stainless"
               }
             },

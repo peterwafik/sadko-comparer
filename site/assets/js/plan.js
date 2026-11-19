@@ -63,7 +63,7 @@
       dAr: 'الفئات الأكثر تأثيراً فى فاتورة الكهرباء. قارن استهلاكها بعناية.',
       dEn: 'The categories that move your electricity bill the most. Compare consumption carefully.',
       cats: ['38032005', '38003882', '38005652', '38022381', '40507239', '50318054'] },
-    { key: 'wedding', ar: 'تجهيز فرح', en: 'Wedding list',
+    { key: 'wedding', ar: 'تجهيز زفاف', en: 'Wedding list',
       dAr: 'قائمة التجهيزات الكاملة: الأجهزة الكبيرة والصغيرة معاً.',
       dEn: 'The full list: large and small appliances together.',
       cats: ['38003882', '38005652', '38003799', '38022381', '38032005', '57646037', '81170222', '81167227', '68782006', '40507239'] },
@@ -724,7 +724,7 @@
             (chosen && String(chosen.id) === String(o.id) ? '<span class="chip chip--ok">' + t('المختار', 'Chosen') + '</span>' : '') +
             '<button class="btn ' + (voted ? 'btn--teal' : 'btn--quiet') + ' btn--sm" data-act="vote" data-pid="' + esc(o.id) + '" aria-label="' +
               t('صوّت لهذا الخيار', 'Vote for this option') + ': ' + esc(clean(o.title)) + '" aria-pressed="' + (voted ? 'true' : 'false') + '">👍 ' +
-              (voted ? t('صوّتّ', 'Voted') : t('عجبنى', 'Like it')) + '</button>' +
+              (voted ? t('صوّتّ', 'Voted') : t('أعجبنى', 'Like it')) + '</button>' +
             '</div>';
         }).join('') + '</div>' : '';
         return '<tr><td><strong>' + esc(label) + '</strong>' +

@@ -228,12 +228,12 @@
   /* ================= page UI ================= */
   function mountFinder(root) {
     const A = window.skApp, t = A.t, esc = A.esc;
-    let CFG = null, CAT = A.qs('cat', ''), answers = {}, BRANDS = [];
+    let CFG = null, CAT = A.qs('cat', ''), answers = {}, BRANDS = [], TREE = [];
 
     const state = { list: [], family: '_default' };
 
-    Promise.all([fetch(A.P('data/finder.json')).then(r => r.json()), A.products(), A.liveCats()])
-      .then(([cfg, all, cats]) => { CFG = cfg; boot(all, cats); })
+    Promise.all([fetch(A.P('data/finder.json')).then(r => r.json()), A.products(), A.liveCats(), A.categories()])
+      .then(([cfg, all, cats, tree]) => { CFG = cfg; TREE = tree || []; boot(all, cats); })
       .catch(() => { root.innerHTML = A.empty(t('تعذّر تحميل بيانات المساعد.', 'Could not load the finder data.')); });
 
     function boot(all, cats) {
@@ -262,18 +262,51 @@
       { key: 'kitchen', img: 'assets/img/finder/kitchen.jpg',
         name: ['أجهزة المطبخ', 'Kitchen Appliances'],
         ids: ['38003882', '38005648', '38003799', '112439376'],
-        words: /ثلاج|فريزر|أفران|فرن|بوتاجاز|ميكرو|أجهزة صغيرة|غسالات أطباق|شفاط|fridge|refrigerator|freezer|oven|cooker|microwave|small appliance|dishwasher|hood/i },
+        words: /ثلاج|فريزر|أفران|فرن|بوتاجاز|شعلة|ميكرو|خلاط|محضر|كاتيل|قهوة|قلاي|أجهزة صغيرة|اجهزة صغيرة|غسالات أطباق|شفاط|fridge|refrigerator|freezer|oven|cooker|microwave|small appliance|dishwasher|hood/i },
       { key: 'laundry', img: 'assets/img/finder/laundry.jpg',
         name: ['أجهزة الغسيل والتنظيف', 'Laundry & Cleaning Appliances'],
         ids: ['38005652', '40507239'],
-        words: /غسال|مجفف|سخان|مكاو|مكنس|washer|washing|dryer|water heater|iron|vacuum/i },
+        words: /غسال|مجفف|سخان|مكاو|مكنس|مكانس|washer|washing|dryer|water heater|iron|vacuum/i },
     ];
-    function roomOf(c) {
+    /* The live store files sub-types under a parent ("No frost" under
+       Refrigerators, "5 burners" under Ovens), so a category is read with its
+       parent: its own Arabic name decides the room first, the top parent's next.
+       Store collections (offers, best sellers) are not appliance types and are
+       left out; so is a category the store no longer lists at all. */
+    const COLLECTION = /عروض|الاكثر مبيع|الأكثر مبيع|offers|best sell/i;
+    const OTHER = /حرف يدوية|منتجات عضوية|handicraft|organic/i;
+    function treeInfo() {
+      const by = {};
+      TREE.forEach(c => { if (c && c.id) by[String(c.id)] = c; });
+      return by;
+    }
+    function roomOf(c, by, toAr) {
       const id = String(c.id);
       const byId = ROOMS.find(r => r.ids.includes(id));
       if (byId) return byId.key;
-      const byWord = ROOMS.find(r => r.words.test(String(c.name || '')));
-      return byWord ? byWord.key : 'more';
+      const node = by[id];
+      const own = node ? node.name : (toAr[c.name] || c.name || '');
+      let top = node;
+      while (top && top.parentId && by[String(top.parentId)]) top = by[String(top.parentId)];
+      const topName = top && top !== node ? top.name : '';
+      if (COLLECTION.test(own) || COLLECTION.test(topName)) return null;
+      if (TREE.length && !node && !ROOMS.some(r => r.words.test(own))) return null;   // gone from the store
+      if (OTHER.test(own)) return 'more';
+      const byOwn = ROOMS.find(r => r.words.test(own));
+      if (byOwn) return byOwn.key;
+      const byTop = topName && ROOMS.find(r => r.words.test(topName));
+      return byTop ? byTop.key : 'more';
+    }
+    /* "No frost" alone says little: a sub-type whose name does not already
+       carry its parent's word is shown as "Refrigerators (No frost)". */
+    function labelOf(c, by) {
+      const node = by[String(c.id)];
+      const parent = node && node.parentId && by[String(node.parentId)];
+      if (!parent) return c.name;
+      const pName = A.catName(parent.id), stem = String(pName).replace(/^(ال)/, '').slice(0, 3).toLowerCase();
+      if (/اجهزة صغيرة|أجهزة صغيرة/.test(parent.name)) return c.name;        // its children name themselves
+      if (stem && String(c.name).toLowerCase().indexOf(stem) >= 0) return c.name;
+      return pName + ' (' + c.name + ')';
     }
 
     function renderPicker(cats, all, msg) {
@@ -286,7 +319,7 @@
       const toAr = {};
       Object.entries(window.skCatEn || {}).forEach(([ar, en]) => { toAr[en] = ar; });
       cats.forEach(c => {
-        stems[String(c.id)] = String(toAr[c.name] || c.name || '').split(/[\s،,&]+/)
+        stems[String(c.id)] = String(((TREE.find(x => String(x.id) === String(c.id)) || {}).name) || toAr[c.name] || c.name || '').split(/[\s،,&]+/)
           .map(w => w.replace(/^(و|ال)/, '').replace(/^ال/, '')).filter(w => w.length >= 3)
           .map(w => w.slice(0, 3).toLowerCase())
           .filter(s => !/^(أجه|اجه|صغي|app|sma|and)$/.test(s));   // generic words say nothing
@@ -299,19 +332,23 @@
         const score = hit * 1e9 + (Number(p.price) || 0);
         if (best[k] == null || score > best[k]) { best[k] = score; thumb[k] = p.image; }
       });
+      const by = treeInfo();
       const groups = ROOMS.map(r => Object.assign({ list: [] }, r));
-      const more = { key: 'more', name: ['أجهزة أخرى', 'More appliances'], list: [] };
+      const more = { key: 'more', name: ['منتجات أخرى', 'More products'], list: [] };
       cats.forEach(c => {
-        const k = roomOf(c);
-        (groups.find(g => g.key === k) || more).list.push(c);
+        const k = roomOf(c, by, toAr);
+        if (!k) return;
+        (groups.find(g => g.key === k) || more).list.push(Object.assign({}, c, { label: labelOf(c, by) }));
       });
+      // sub-types of one appliance sit together ("Refrigerators (No frost)" next to "(Defrost)")
+      groups.forEach(g => g.list.sort((x, y) => String(x.label).localeCompare(String(y.label), A.EN() ? 'en' : 'ar')));
       if (more.list.length) groups.push(more);
 
       const tile = c =>
         '<a class="fnd-tile" href="?cat=' + encodeURIComponent(c.id) + '">' +
           '<span class="fnd-tile__img">' + (thumb[String(c.id)]
             ? '<img loading="lazy" src="' + esc(thumb[String(c.id)]) + '" alt="">' : '') + '</span>' +
-          '<span class="fnd-tile__name">' + esc(c.name) + '</span>' +
+          '<span class="fnd-tile__name">' + esc(c.label || c.name) + '</span>' +
           '<span class="fnd-tile__n">' + A.num(c.count) + ' ' + t('منتج', c.count === 1 ? 'product' : 'products') + '</span>' +
         '</a>';
 

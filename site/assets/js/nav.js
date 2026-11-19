@@ -143,6 +143,9 @@
     'مبردات مياه': 'Water dispensers', 'حرف يدوية ومنتجات عضوية': 'Handicrafts & organic',
     'عروض صادكو': 'SADKO Offers', 'الأكثر مبيعاً': 'Best sellers',
     'كل المنتجات': 'All products', 'خلاطات ومحضرات': 'Blenders & processors', 'كاتيل وقهوة': 'Kettles & coffee',
+    // the live store writes these with a space after the و
+    'خلاطات و محضرات طعام': 'Blenders & mixers', 'كاتيل و ماكينات قهوة': 'Kettles & coffee machines',
+    'المنتجات الاكثر مبيعاً': 'Best sellers', 'اجهزة صغيرة': 'Small appliances', 'أفران': 'Ovens',
   };
   const catName = n => (LANG === 'en' ? (CAT_EN[n.trim()] || n) : n);
   window.skCatEn = CAT_EN;

@@ -71,7 +71,7 @@
      (hamza on/off, a space after و), so compare on a normalised form. Names the
      curated table has no entry for at all are listed here. */
   const EXTRA_EN = { 'المنتجات الاكثر مبيعا': 'Best sellers', 'افران': 'Ovens' };
-  const norm = x => String(x).replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ً/g, '').replace(/وs+/g, 'و').replace(/s+/g, ' ').trim();
+  const norm = x => String(x).replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ً/g, '').replace(/و\s+/g, 'و').replace(/\s+/g, ' ').trim();
   function enByArabic(name) {
     const want = norm(name);
     if (EXTRA_EN[want]) return EXTRA_EN[want];

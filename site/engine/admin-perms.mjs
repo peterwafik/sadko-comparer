@@ -46,6 +46,9 @@ export function sectionOf(rest, method = 'GET') {
   if (r === 'site/settings') return 'site';
   if (r === 'upload') return 'guides';
   if (r === 'audit') return 'activity';
+  /* Tickets: open to every admin; owner / reporter checks are in the handlers
+     (engine/admin-tickets.mjs viewerRole), so a master gains nothing here. */
+  if (seg[0] === 'tickets') return 'any';
   return 'master';
 }
 

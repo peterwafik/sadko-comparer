@@ -16,6 +16,13 @@ test('perms keep only known sections and levels', () => {
 
 test('every admin route belongs to exactly one section', () => {
   const S = (rest, m = 'GET') => sectionOf(rest, m);
+  /* tickets: every admin may raise and read their own; owner checks live in the handlers */
+  assert.equal(S('tickets'), 'any');
+  assert.equal(S('tickets', 'POST'), 'any');
+  assert.equal(S('tickets/counts'), 'any');
+  assert.equal(S('tickets/5/act', 'POST'), 'any');
+  assert.equal(S('tickets/5/files/2'), 'any');
+  assert.equal(S('ticketsx'), 'master');
   assert.equal(S('store/orders'), 'orders');
   assert.equal(S('store/orders/7537', 'PATCH'), 'orders');
   assert.equal(S('ecwid/orders/SDK-1/retry', 'POST'), 'orders');

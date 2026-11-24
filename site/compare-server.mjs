@@ -59,6 +59,7 @@ import { createVerifyOffer } from './engine/verify.mjs';
 import { openAccounts, ORDER_STATUSES } from './engine/accounts.mjs';
 import { verifyIdToken, enabledProviders, authMode } from './engine/oidc.mjs';
 import { openCatalogAdmin } from './engine/catalog-admin.mjs';
+import { openAdminTickets, viewerRole, allowedActions } from './engine/admin-tickets.mjs';
 import { openAnalytics, EVENT_TYPES, FUNNEL_STAGES } from './engine/analytics.mjs';
 /* Ecwid — design: docs/superpowers/specs/2026-09-15-ecwid-integration-design.md
    plus revision 2 (2026-09-21). Everything is behind SADKO_ECWID; with the flag
@@ -1798,7 +1799,7 @@ export function ready() {
         return false;
       }
     };
-    [ECWID_STORE, ACCOUNTS, CATALOG_ADMIN, ANALYTICS, ADMIN_AUTH] = await Promise.all([
+    [ECWID_STORE, ACCOUNTS, CATALOG_ADMIN, ANALYTICS, ADMIN_AUTH, ADMIN_TICKETS] = await Promise.all([
       ECWID_ON ? open('ecwid', () => openEcwidStore(path.join(ROOT, 'data', 'ecwid.db'))) : false,
       open('accounts', () => openAccounts(path.join(ROOT, 'data', 'accounts.json'))),
       open('catalog-admin', () => openCatalogAdmin(path.join(ROOT, 'data', 'catalog-admin.db'))),
@@ -1806,6 +1807,8 @@ export function ready() {
       /* Needs SADKO_ADMIN_SECRET; without it the control room stays shut
          (and /healthz names why) while the shop runs normally. */
       open('admin-auth', () => openAdminAuth(path.join(ROOT, 'data', 'admin-auth.db'))),
+      /* Admins' requests to the developer (the owner): docs/superpowers/specs/2026-11-24-admin-tickets-design.md */
+      open('admin-tickets', () => openAdminTickets(path.join(ROOT, 'data', 'admin-tickets.db'))),
     ]);
     /* Ad folders set up from the admin portal (the env still wins). */
     await loadAdFolderSettings();
@@ -1866,6 +1869,8 @@ const SESSION_COOKIE = 'sadko_session';
    stolen control room. The old ADMIN_EMAILS list is gone on purpose. */
 const ADMIN_COOKIE = 'sadko_admin';
 let ADMIN_AUTH = null;
+let ADMIN_TICKETS = null;
+function adminTickets() { return ADMIN_TICKETS || false; }
 function adminAuth() { return ADMIN_AUTH || false; }
 function setAdminCookie(res, req, token, stage) {
   const bits = [`${ADMIN_COOKIE}=${encodeURIComponent(token)}`, 'Path=/', 'HttpOnly', 'SameSite=Strict',
@@ -3350,8 +3355,81 @@ export async function handle(req, res) {
 
       /* who am I */
       if (rest === 'me' && req.method === 'GET')
-        return json(200, { admin: true, email: me.email, role: me.role, perms: me.role === 'master' ? null : me.perms,
+        return json(200, { admin: true, email: me.email, role: me.role, owner: me.owner, perms: me.role === 'master' ? null : me.perms,
           sections: SECTIONS, ecwid: !!(ecwidApi() && ecwidApi().configured), storeId: ECWID_STORE_ID });
+
+      /* ------- tickets: admins' requests to the developer (the owner) -------
+         sectionOf maps every tickets route to 'any'. Who may see a ticket is
+         decided ONLY by viewerRole (owner, or the reporter whose account is
+         not newer than the ticket); anyone else gets 404, masters included. */
+      if (seg[0] === 'tickets') {
+        const TK = adminTickets();
+        if (!TK) return json(503, { error: 'unavailable', message: lang === 'en' ? 'Tickets are unavailable right now.' : 'التذاكر غير متاحة الآن.' });
+        const EN = lang === 'en';
+        const MSG = {
+          'bad-input': EN ? 'Check the fields and try again.' : 'راجع البيانات وحاول مرة أخرى.',
+          'not-allowed': EN ? 'This action is not available on this ticket now.' : 'هذا الإجراء غير متاح لهذه التذكرة الآن.',
+          'not-found': EN ? 'Ticket not found.' : 'التذكرة غير موجودة.',
+          'too-many-files': EN ? 'A ticket can have at most 3 screenshots.' : 'الحد الأقصى ٣ صور لكل تذكرة.',
+          'too-large': EN ? 'Image must be under 3MB.' : 'يجب أن يكون حجم الصورة أقل من ٣ ميجا.',
+          'bad-image': EN ? 'Send a PNG, JPG or WebP image.' : 'أرسل صورة PNG أو JPG أو WebP.',
+          'closed': EN ? 'This ticket is closed.' : 'هذه التذكرة مغلقة.',
+          'owner-only': EN ? 'Only the owner sees every ticket.' : 'المالك وحده يرى كل التذاكر.',
+        };
+        const STATUS = { 'bad-input': 400, 'bad-image': 400, 'not-allowed': 403, 'owner-only': 403, 'not-found': 404, 'too-many-files': 409, 'closed': 409, 'too-large': 413 };
+        const fail = code => json(STATUS[code] || 400, { error: code, message: MSG[code] || MSG['bad-input'] });
+        const meT = { email: me.email, owner: me.owner };
+
+        if (seg.length === 1 && req.method === 'GET') {
+          const scope = u.searchParams.get('scope') || 'mine';
+          if (scope === 'all') {
+            if (!me.owner) return fail('owner-only');
+            return json(200, { tickets: await TK.list({ status: u.searchParams.get('status') || 'open' }) });
+          }
+          return json(200, { tickets: await TK.list({ reporter: me.email, status: 'all' }) });
+        }
+        if (seg.length === 1 && req.method === 'POST') {
+          const b = await readJson(req, 20000);
+          const r = await TK.create({ title: b.title, body: b.body, type: b.type, priority: b.priority, page: b.page, reporter: me.email });
+          return r.error ? fail(r.error) : json(200, { ok: true, id: r.id });
+        }
+        if (seg.length === 2 && seg[1] === 'counts' && req.method === 'GET')
+          return json(200, await TK.counts({ owner: me.owner, email: me.email }));
+
+        /* every route below is about one ticket */
+        if (!/^\d+$/.test(seg[1] || '')) return fail('not-found');
+        const ticket = await TK.get(seg[1]);
+        const A = adminAuth();
+        const account = ticket && !me.owner && A ? await A.info(ticket.reporter) : null;
+        const role = viewerRole(ticket, meT, account);
+        if (!role) return fail('not-found');
+
+        if (seg.length === 2 && req.method === 'GET') {
+          const d = await TK.detail(ticket.id);
+          return json(200, { ...d, role, allowed: allowedActions(d.ticket, role) });
+        }
+        if (seg.length === 3 && seg[2] === 'act' && req.method === 'POST') {
+          const b = await readJson(req, 20000);
+          const r = await TK.act(ticket.id, role, b, me.email);
+          return r.error ? fail(r.error) : json(200, { ok: true, ticket: r.ticket, allowed: allowedActions(r.ticket, role) });
+        }
+        if (seg.length === 3 && seg[2] === 'files' && req.method === 'POST') {
+          const b = await readJson(req, 4_400_000);
+          const m = /^data:(image\/(png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(b.data || ''));
+          if (!m) return fail('bad-image');
+          const r = await TK.addFile(ticket.id, { mime: m[1], bytes: Buffer.from(m[3], 'base64'), actor: me.email });
+          return r.error ? fail(r.error) : json(200, { ok: true, id: r.id });
+        }
+        if (seg.length === 4 && seg[2] === 'files' && /^\d+$/.test(seg[3]) && req.method === 'GET') {
+          const f = await TK.file(ticket.id, seg[3]);
+          if (!f) return fail('not-found');
+          res.statusCode = 200;
+          res.setHeader('content-type', f.mime);
+          res.setHeader('cache-control', 'private, no-store');
+          return res.end(Buffer.from(f.bytes));
+        }
+        return fail('not-found');
+      }
 
       /* dashboard overview */
       /* Delivery classes, for the owner to review: how many products fall in

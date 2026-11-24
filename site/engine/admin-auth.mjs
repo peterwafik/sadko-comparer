@@ -329,7 +329,7 @@ export async function openAdminAuth(file, { secret = process.env.SADKO_ADMIN_SEC
     /* The facts canManage needs about one account, or null. */
     async info(rawEmail) {
       const u = await q.get.get(normEmail(rawEmail));
-      return u ? { email: u.email, role: u.role || 'admin', owner: !!u.owner, disabled: !!u.disabled, createdBy: u.created_by || null } : null;
+      return u ? { email: u.email, role: u.role || 'admin', owner: !!u.owner, disabled: !!u.disabled, createdBy: u.created_by || null, createdAt: u.created_at || null } : null;
     },
     async remove(rawEmail) {
       const email = normEmail(rawEmail);

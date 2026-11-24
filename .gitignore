@@ -80,3 +80,6 @@ backups/
 # admin accounts (hashed passwords, encrypted authenticator keys) — never commit
 site/data/admin-auth.db
 site/data/admin-auth.db-*
+# admins' tickets to the developer (screenshots may show customer data)
+site/data/admin-tickets.db
+site/data/admin-tickets.db-*

@@ -244,11 +244,15 @@ test('the info canManage needs, including who created the account', async () => 
   const { auth } = await fresh();
   await auth.invite('m@sadko.test', 'cli'); await auth.setOwner('m@sadko.test');
   await auth.invite('kid@sadko.test', 'm@sadko.test');
-  assert.deepEqual(await auth.info('KID@sadko.test'), { email: 'kid@sadko.test', role: 'admin', owner: false, disabled: false, createdBy: 'm@sadko.test' });
+  const kid = await auth.info('KID@sadko.test');
+  assert.match(String(kid.createdAt), /^\d{4}-\d\d-\d\dT/);
+  assert.deepEqual(kid, { email: 'kid@sadko.test', role: 'admin', owner: false, disabled: false, createdBy: 'm@sadko.test', createdAt: kid.createdAt });
   assert.equal(await auth.info('nobody@x.y'), null);
   /* a later re-invite keeps the original creator */
   await auth.invite('kid@sadko.test', 'operator');
   assert.equal((await auth.info('kid@sadko.test')).createdBy, 'm@sadko.test');
+  /* ... and the original creation time, which tickets rely on */
+  assert.equal((await auth.info('kid@sadko.test')).createdAt, kid.createdAt);
 });
 
 test('a session carries the role and the access', async () => {

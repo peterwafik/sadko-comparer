@@ -3379,6 +3379,17 @@ export async function handle(req, res) {
         const STATUS = { 'bad-input': 400, 'bad-image': 400, 'not-allowed': 403, 'owner-only': 403, 'not-found': 404, 'too-many-files': 409, 'closed': 409, 'too-large': 413 };
         const fail = code => json(STATUS[code] || 400, { error: code, message: MSG[code] || MSG['bad-input'] });
         const meT = { email: me.email, owner: me.owner };
+        /* A JSON body, or null after answering: too large → 413, unreadable → 400. */
+        const body = async limit => {
+          try { const b = await readJson(req, limit); return b && typeof b === 'object' ? b : {}; }
+          catch (e) { fail(e && e.message === 'too-large' ? 'too-large' : 'bad-input'); return null; }
+        };
+        /* Tickets older than this admin's account belong to whoever held the
+           email before (removed, then invited again): never listed or counted. */
+        const mySince = async () => {
+          const acc = adminAuth() ? await adminAuth().info(me.email) : null;
+          return (acc && acc.createdAt) || '9999';
+        };
 
         if (seg.length === 1 && req.method === 'GET') {
           const scope = u.searchParams.get('scope') || 'mine';
@@ -3386,15 +3397,15 @@ export async function handle(req, res) {
             if (!me.owner) return fail('owner-only');
             return json(200, { tickets: await TK.list({ status: u.searchParams.get('status') || 'open' }) });
           }
-          return json(200, { tickets: await TK.list({ reporter: me.email, status: 'all' }) });
+          return json(200, { tickets: await TK.list({ reporter: me.email, status: 'all', since: await mySince() }) });
         }
         if (seg.length === 1 && req.method === 'POST') {
-          const b = await readJson(req, 20000);
+          const b = await body(20000); if (!b) return;
           const r = await TK.create({ title: b.title, body: b.body, type: b.type, priority: b.priority, page: b.page, reporter: me.email });
           return r.error ? fail(r.error) : json(200, { ok: true, id: r.id });
         }
         if (seg.length === 2 && seg[1] === 'counts' && req.method === 'GET')
-          return json(200, await TK.counts({ owner: me.owner, email: me.email }));
+          return json(200, await TK.counts({ owner: me.owner, email: me.email, since: me.owner ? null : await mySince() }));
 
         /* every route below is about one ticket */
         if (!/^\d+$/.test(seg[1] || '')) return fail('not-found');
@@ -3409,12 +3420,12 @@ export async function handle(req, res) {
           return json(200, { ...d, role, allowed: allowedActions(d.ticket, role) });
         }
         if (seg.length === 3 && seg[2] === 'act' && req.method === 'POST') {
-          const b = await readJson(req, 20000);
+          const b = await body(20000); if (!b) return;
           const r = await TK.act(ticket.id, role, b, me.email);
           return r.error ? fail(r.error) : json(200, { ok: true, ticket: r.ticket, allowed: allowedActions(r.ticket, role) });
         }
         if (seg.length === 3 && seg[2] === 'files' && req.method === 'POST') {
-          const b = await readJson(req, 4_400_000);
+          const b = await body(4_400_000); if (!b) return;
           const m = /^data:(image\/(png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(b.data || ''));
           if (!m) return fail('bad-image');
           const r = await TK.addFile(ticket.id, { mime: m[1], bytes: Buffer.from(m[3], 'base64'), actor: me.email });

@@ -205,3 +205,24 @@ test('files: up to 3, 3 MB each, images only, open tickets only', async () => {
   assert.deepEqual(await db.addFile(id2, { mime: PNG, bytes: small, actor: 'a@x.co' }), { error: 'closed' });
   db.close();
 });
+
+/* ---------- review fixes ---------- */
+test('list and counts skip tickets older than the account (re-invited email)', async () => {
+  const db = await fresh();
+  const old = await mk(db);
+  await db.act(old.id, 'owner', { action: 'status', to: 'check' }, 'dev@x.co');
+  await new Promise(r => setTimeout(r, 5));
+  const since = new Date().toISOString();
+  await new Promise(r => setTimeout(r, 5));
+  const neu = await mk(db);
+  await db.act(neu.id, 'owner', { action: 'status', to: 'info', text: 'Which page?' }, 'dev@x.co');
+  assert.deepEqual((await db.list({ reporter: 'a@x.co', since })).map(t => t.id), [neu.id]);
+  assert.deepEqual(await db.counts({ owner: false, email: 'a@x.co', since }), { waiting: 1 });
+  assert.equal((await db.list({ reporter: 'a@x.co' })).length, 2, 'without since, both');
+  db.close();
+});
+test('the owner gets no file action on a closed ticket', async () => {
+  const { allowedActions } = await import('./admin-tickets.mjs');
+  assert.ok(allowedActions(ticket({ status: 'doing' }), 'owner').includes('file'));
+  assert.ok(!allowedActions(ticket({ status: 'done' }), 'owner').includes('file'));
+});

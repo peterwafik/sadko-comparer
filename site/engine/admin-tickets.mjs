@@ -123,7 +123,7 @@ export function transition(ticket, role, a) {
 
 /* Which actions this viewer may take now: the portal shows only these. */
 export function allowedActions(ticket, role) {
-  if (role === 'owner') return ['status', 'priority', 'type', 'reply', 'file'];
+  if (role === 'owner') return ['status', 'priority', 'type', 'reply', ...(OPEN.includes(ticket.status) ? ['file'] : [])];
   if (role !== 'reporter') return [];
   const out = [];
   if (ticket.status === 'info') out.push('addInfo');
@@ -148,7 +148,7 @@ export async function openAdminTickets(file) {
     insFile:  db.prepare('INSERT INTO ticket_files (ticket_id,mime,size,bytes,created_at,created_by) VALUES (?,?,?,?,?,?)'),
     insEvent: 'INSERT INTO ticket_events (ticket_id,at,actor,kind,from_value,to_value,text) VALUES (?,?,?,?,?,?,?)',
     nNew:     db.prepare("SELECT COUNT(*) AS n FROM tickets WHERE status = 'new'"),
-    nWaiting: db.prepare("SELECT COUNT(*) AS n FROM tickets WHERE reporter = ? AND status IN ('info','check')"),
+    nWaiting: db.prepare("SELECT COUNT(*) AS n FROM tickets WHERE reporter = ? AND created_at >= ? AND status IN ('info','check')"),
   };
   const now = () => new Date().toISOString();
   const event = (id, at, actor, e) => ({ sql: q.insEvent, args: [id, at, actor, e.kind, e.from_value, e.to_value, e.text] });
@@ -176,18 +176,22 @@ export async function openAdminTickets(file) {
       return { ticket, events: await q.events.all(ticket.id), files: await q.files.all(ticket.id) };
     },
 
-    async list({ reporter, status = 'all', limit = 200 } = {}) {
+    /* since: an ISO time; tickets created before it are left out. A reporter's
+       list passes their account's createdAt, so an email removed and invited
+       again never sees the previous holder's tickets. */
+    async list({ reporter, status = 'all', limit = 200, since } = {}) {
       const where = [], args = [];
       if (reporter) { where.push('reporter = ?'); args.push(String(reporter).toLowerCase()); }
+      if (since) { where.push('created_at >= ?'); args.push(String(since)); }
       const set = status === 'open' ? OPEN : status === 'closed' ? CLOSED : STATUSES.includes(status) ? [status] : null;
       if (set) { where.push(`status IN (${set.map(() => '?').join(',')})`); args.push(...set); }
       const n = Math.min(500, Math.max(1, Number(limit) || 200));
       return db.prepare(`SELECT ${COLS} FROM tickets ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY updated_at DESC, id DESC LIMIT ${n}`).all(...args);
     },
 
-    async counts({ owner, email }) {
+    async counts({ owner, email, since }) {
       if (owner) return { new: (await q.nNew.get()).n };
-      return { waiting: (await q.nWaiting.get(String(email || '').toLowerCase())).n };
+      return { waiting: (await q.nWaiting.get(String(email || '').toLowerCase(), String(since || ''))).n };
     },
 
     async act(id, role, action, actor) {

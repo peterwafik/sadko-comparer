@@ -230,6 +230,7 @@
     users: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M17 4a3.5 3.5 0 0 1 0 7M22 21a6 6 0 0 0-4-5.6"/>'),
     shield: svg('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'),
     log: svg('<path d="M4 6h16M4 12h16M4 18h10"/>'),
+    ticket: svg('<path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4z"/><path d="M14 5v14" stroke-dasharray="2 2"/>'),
     x: svg('<path d="M18 6L6 18M6 6l12 12"/>'),
     up: svg('<path d="M12 19V5M5 12l7-7 7 7"/>'),
     down: svg('<path d="M12 5v14M19 12l-7 7-7-7"/>'),
@@ -272,13 +273,31 @@
     /* Role and access come with "me"; a fresh sign-in has only the email. */
     if (ME && !ME.role) {
       const m = await api('GET', 'me');
-      if (m.ok) ME = { email: m.email, role: m.role, perms: m.perms || {} };
+      if (m.ok) ME = { email: m.email, role: m.role, owner: !!m.owner, perms: m.perms || {} };
     }
     const root = document.getElementById('root');
     root.innerHTML = '<div class="shell" id="shell"><aside class="side" id="side"></aside><main class="main" id="main"></main></div>';
     paintSide();
     window.onhashchange = route;
     route();
+    startTicketBadge();
+  }
+  /* A page label is [ar, en], or a function giving one (the tickets page reads
+     differently for the owner). */
+  const labelOf = p => (typeof p.label === 'function' ? p.label() : p.label);
+  /* Tickets badge: the owner's New count, or an admin's tickets waiting on them.
+     Re-read every minute while the tab is visible, so a new ticket shows
+     without a reload. */
+  let ticketTimer = null;
+  async function refreshTicketBadge() {
+    if (!ME) return;
+    const r = await api('GET', 'tickets/counts');
+    if (r.ok) setBadge('tickets', ME.owner ? r.new : r.waiting);
+  }
+  function startTicketBadge() {
+    refreshTicketBadge();
+    if (ticketTimer) return;
+    ticketTimer = setInterval(() => { if (document.visibilityState === 'visible') refreshTicketBadge(); }, 60000);
   }
   function paintSide() {
     const side = document.getElementById('side');
@@ -292,7 +311,7 @@
         if (!items.length) return '';
         return (g.ar ? '<div class="side__grp">' + esc(t(g.ar, g.en)) + (g.tag ? '<em>' + g.tag + '</em>' : '') + '</div>' : '') +
           items.map(p => '<a class="nav' + (p.key === on ? ' on' : '') + '" href="#/' + p.key + '">' + (ICON[p.icon] || '') +
-            '<span>' + esc(t(p.label[0], p.label[1])) + '</span>' + (BADGES[p.key] ? '<span class="count">' + BADGES[p.key] + '</span>' : '') + '</a>').join('');
+            '<span>' + esc(t(labelOf(p)[0], labelOf(p)[1])) + '</span>' + (BADGES[p.key] ? '<span class="count">' + BADGES[p.key] + '</span>' : '') + '</a>').join('');
       }).join('') +
       '<div class="side__foot"><div class="muted tiny">' + t('مسجّل الدخول باسم', 'Signed in as') + '</div><div class="who">' + esc(ME ? ME.email : '') + '</div>' +
       (ME && ME.role === 'master' ? '<div class="role-badge">' + t('المسؤول الرئيسى', 'Master admin') + '</div>' : '') +
@@ -339,7 +358,7 @@
     const seq = ++routeSeq;
     const readOnly = !can(sectionOfPage(p), true);
     main.innerHTML = '<div class="top"><div><h1><button class="icon-btn menu-btn" id="menuBtn">' + ICON.menu + '</button>' +
-      esc(t(p.label[0], p.label[1])) + (p.source ? ' ' + srcTag(p.source) : '') +
+      esc(t(labelOf(p)[0], labelOf(p)[1])) + (p.source ? ' ' + srcTag(p.source) : '') +
       (readOnly ? ' <span class="chip chip--warn">' + t('عرض فقط', 'View only') + '</span>' : '') + '</h1>' +
       (p.sub ? '<p class="sub">' + esc(t(p.sub[0], p.sub[1])) + '</p>' : '') + '</div><div class="top__actions" id="topActions"></div></div><div id="pageBody">' + loading() + '</div>';
     main.querySelector('#menuBtn').onclick = () => document.getElementById('shell').classList.toggle('menu-open');
@@ -367,12 +386,13 @@
   function signedOut() {
     if (!ME) return;
     ME = null;
+    if (ticketTimer) { clearInterval(ticketTimer); ticketTimer = null; }
     toast(t('انتهت الجلسة. سجّل الدخول من جديد.', 'Your session ended. Please sign in again.'), true);
     window.ADM.login.start({ stage: null });
   }
 
   window.ADM = { t, EN, setLang, applyLang, esc, num, money, date, api, auth, toast, report, modal, confirm: confirmBox,
-    field, input, textarea, select, sw, formData, pager, readImage, dropZone, wireDrop, dropPreview, debounce, loading, srcTag, ICON, page, setBadge,
+    field, input, textarea, select, sw, formData, pager, readImage, dropZone, wireDrop, dropPreview, debounce, loading, srcTag, ICON, page, setBadge, refreshTicketBadge,
     boot, signedOut, shell: () => shell(), me: () => ME, can, setMe: m => { ME = m; }, rerender: () => route() };
   document.addEventListener('DOMContentLoaded', () => setTimeout(boot, 0));
 })();

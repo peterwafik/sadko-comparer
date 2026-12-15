@@ -1748,7 +1748,10 @@ async function activePaymentMethods() {
 const ECWID_OWNED_FIELDS = ['title', 'price', 'image', 'description', 'categoryId', 'url', 'brand'];
 
 const ECWID_ON = process.env.SADKO_ECWID === '1';
-const ECWID_STORE_ID = process.env.SADKO_ECWID_STORE_ID || '142682751';
+/* The test store is the default for local work only. Hosted, a missing id
+   leaves the API unconfigured (nothing is read or sent) instead of quietly
+   sending real orders to the test store. */
+const ECWID_STORE_ID = process.env.SADKO_ECWID_STORE_ID || (process.env.VERCEL ? '' : '142682751');
 const ECWID_TOKEN = process.env.SADKO_ECWID_TOKEN || '';
 /* One Ecwid category per advertisement slot — SADKO_ECWID_ADS_HERO / _WIDE /
    _SQUARE, each a category id. Everything in a folder becomes an ad of that

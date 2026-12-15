@@ -22,7 +22,7 @@
             "ar": "تليفزيونات",
             "en": "TVs"
           },
-          "href": "shop?cat=206642016",
+          "href": "shop?cat=38022381",
           "fx": 0.508,
           "fy": 0.493,
           "mfx": 0.562,
@@ -48,7 +48,7 @@
             "ar": "تكييفات هواء",
             "en": "Air conditioners"
           },
-          "href": "shop?cat=206629766",
+          "href": "shop?cat=38032005",
           "fx": 0.887,
           "fy": 0.174,
           "mfx": 0.9,
@@ -61,7 +61,7 @@
             "ar": "مراوح ومبردات هواء",
             "en": "Fans & air coolers"
           },
-          "href": "shop?cat=206629768",
+          "href": "shop?cat=50318054",
           "fx": 0.645,
           "fy": 0.667,
           "mfx": 0.758,
@@ -76,7 +76,7 @@
             "ar": "دفايات",
             "en": "Space heaters"
           },
-          "href": "shop?cat=206629768&q=%D8%AF%D9%81%D8%A7%D9%8A%D8%A9",
+          "href": "shop?cat=50318054&q=%D8%AF%D9%81%D8%A7%D9%8A%D8%A9",
           "fx": 0.789,
           "fy": 0.861,
           "mfx": 0.762,
@@ -106,7 +106,7 @@
             "ar": "مبردات مياه",
             "en": "Water dispensers"
           },
-          "href": "shop?cat=206629769",
+          "href": "shop?cat=102858075",
           "fx": 0.367,
           "fy": 0.597,
           "mfx": 0.366,
@@ -138,7 +138,7 @@
             "ar": "ميكروييف",
             "en": "Microwaves"
           },
-          "href": "shop?cat=206629764",
+          "href": "shop?cat=57646037",
           "fx": 0.098,
           "fy": 0.638,
           "mfx": 0.088,
@@ -151,7 +151,7 @@
             "ar": "خلاطات",
             "en": "Blenders"
           },
-          "href": "shop?cat=206629520&q=%D8%AE%D9%84%D8%A7%D8%B7",
+          "href": "shop?cat=68782006&q=%D8%AE%D9%84%D8%A7%D8%B7",
           "fx": 0.18,
           "fy": 0.574,
           "mfx": 0.146,
@@ -164,7 +164,7 @@
             "ar": "كاتيل وماكينات قهوة",
             "en": "Kettles & coffee machines"
           },
-          "href": "shop?cat=206629524",
+          "href": "shop?cat=185355010",
           "fx": 0.218,
           "fy": 0.607,
           "mfx": 0.24,
@@ -177,7 +177,7 @@
             "ar": "قلايات",
             "en": "Air fryers"
           },
-          "href": "shop?cat=206642510",
+          "href": "shop?cat=185364502",
           "fx": 0.333,
           "fy": 0.551,
           "mfx": 0.331,
@@ -190,7 +190,7 @@
             "ar": "أجهزة صغيرة",
             "en": "Small appliances"
           },
-          "href": "shop?cat=206629770",
+          "href": "shop?cat=112439376",
           "fx": 0.378,
           "fy": 0.57,
           "mfx": 0.381,
@@ -203,7 +203,7 @@
             "ar": "عجانات",
             "en": "Dough mixers"
           },
-          "href": "shop?cat=206629520&q=%D8%B9%D8%AC%D8%A7%D9%86",
+          "href": "shop?cat=68782006&q=%D8%B9%D8%AC%D8%A7%D9%86",
           "fx": 0.424,
           "fy": 0.565,
           "mfx": 0.426,
@@ -216,7 +216,7 @@
             "ar": "محضرات طعام",
             "en": "Food processors"
           },
-          "href": "shop?cat=206629520&q=%D9%83%D8%A8%D8%A9",
+          "href": "shop?cat=68782006&q=%D9%83%D8%A8%D8%A9",
           "fx": 0.494,
           "fy": 0.546,
           "mfx": 0.505,
@@ -229,7 +229,7 @@
             "ar": "عصارات",
             "en": "Juicers"
           },
-          "href": "shop?cat=206629520&q=%D8%B9%D8%B5%D8%A7%D8%B1%D8%A9",
+          "href": "shop?cat=68782006&q=%D8%B9%D8%B5%D8%A7%D8%B1%D8%A9",
           "fx": 0.538,
           "fy": 0.546,
           "mfx": 0.547,
@@ -242,7 +242,7 @@
             "ar": "جريل وتوستر",
             "en": "Grills & toasters"
           },
-          "href": "shop?cat=206629770&q=%D8%AC%D8%B1%D9%8A%D9%84",
+          "href": "shop?cat=112439376&q=%D8%AC%D8%B1%D9%8A%D9%84",
           "fx": 0.594,
           "fy": 0.57,
           "mfx": 0.6,
@@ -255,7 +255,7 @@
             "ar": "غسالات أطباق",
             "en": "Dishwashers"
           },
-          "href": "shop?cat=206642503",
+          "href": "shop?cat=38022354",
           "fx": 0.346,
           "fy": 0.722,
           "mfx": 0.349,
@@ -268,7 +268,7 @@
             "ar": "أفران وبوتاجازات",
             "en": "Ovens & cookers"
           },
-          "href": "shop?cat=206642506",
+          "href": "shop?cat=38003799",
           "fx": 0.494,
           "fy": 0.7,
           "mfx": 0.507,
@@ -281,7 +281,7 @@
             "ar": "شفاطات",
             "en": "Hoods"
           },
-          "href": "shop?cat=206629768&q=%D8%B4%D9%81%D8%A7%D8%B7",
+          "href": "shop?cat=50318054&q=%D8%B4%D9%81%D8%A7%D8%B7",
           "fx": 0.497,
           "fy": 0.398,
           "mfx": 0.501,
@@ -294,7 +294,7 @@
             "ar": "ثلاجات",
             "en": "Refrigerators"
           },
-          "href": "shop?cat=206629761",
+          "href": "shop?cat=38003882",
           "fx": 0.813,
           "fy": 0.574,
           "mfx": 0.817,
@@ -307,7 +307,7 @@
             "ar": "حلل كهربائية ومفارم",
             "en": "Electric pots & choppers"
           },
-          "href": "shop?cat=206629770&q=%D9%85%D9%81%D8%B1%D9%85%D8%A9",
+          "href": "soon?c=cookers",
           "fx": 0.903,
           "fy": 0.607,
           "mfx": 0.87,
@@ -320,7 +320,7 @@
             "ar": "فريزرات",
             "en": "Freezers"
           },
-          "href": "shop?cat=206629763",
+          "href": "shop?cat=38005648",
           "fx": 0.909,
           "fy": 0.75,
           "mfx": 0.884,
@@ -350,7 +350,7 @@
             "ar": "غسالات ملابس",
             "en": "Washing machines"
           },
-          "href": "shop?cat=206629518",
+          "href": "shop?cat=38003963",
           "fx": 0.655,
           "fy": 0.699,
           "mfx": 0.659,
@@ -376,7 +376,7 @@
             "ar": "سخانات غاز",
             "en": "Gas water heaters"
           },
-          "href": "shop?cat=206642505",
+          "href": "shop?cat=48143206",
           "fx": 0.76,
           "fy": 0.269,
           "mfx": 0.699,
@@ -389,7 +389,7 @@
             "ar": "سخانات كهرباء",
             "en": "Electric water heaters"
           },
-          "href": "shop?cat=206642014",
+          "href": "shop?cat=48149056",
           "fx": 0.836,
           "fy": 0.167,
           "mfx": 0.851,
@@ -402,7 +402,7 @@
             "ar": "مكاوى",
             "en": "Irons"
           },
-          "href": "shop?cat=206629521",
+          "href": "shop?cat=81167227",
           "fx": 0.258,
           "fy": 0.56,
           "mfx": 0.215,
@@ -415,7 +415,7 @@
             "ar": "مكاوى بخار وستيمر",
             "en": "Steam irons & steamers"
           },
-          "href": "shop?cat=206629521&q=%D8%A8%D8%AE%D8%A7%D8%B1",
+          "href": "shop?cat=81167227&q=%D8%A8%D8%AE%D8%A7%D8%B1",
           "fx": 0.321,
           "fy": 0.375,
           "mfx": 0.334,
@@ -428,7 +428,7 @@
             "ar": "مكانس",
             "en": "Vacuum cleaners"
           },
-          "href": "shop?cat=206629762",
+          "href": "shop?cat=81170222",
           "fx": 0.379,
           "fy": 0.694,
           "mfx": 0.456,

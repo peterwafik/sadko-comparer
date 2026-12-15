@@ -111,23 +111,104 @@
 
   /* ---------- dimensions (cm) ---------- */
   // Handles "Width: 55 cm.Depth: 62.5 cm.Height: 153.1 cm", "Width 59.5, Depth 64.5 and Height 101.5",
-  // "عرض 55 سم", and bare "55 x 62 x 153".
+  // "عرض 55 سم", "العرض 500mm", and triples such as "55 x 62 x 153" or
+  // "( الارتفاعxالعرضxالعمق ): 845x598x600 مم". Always answers in CENTIMETRES.
+  //
+  // The real store writes millimetres, in whatever axis order the supplier used,
+  // so a triple's unit and axis order are read from the words around it
+  // (engine/specs-dims.test.mjs has the real shapes). No lookbehind: older
+  // Safari throws on it, which would take the whole script down.
+  const DIM_MM = /(?:mm|مم|ملم|مللي|ملليمتر|مليمتر|ملليميتر|بالملليميتر|بالمللى|بالمللي)(?![a-zء-ي])/i;
+  const DIM_CM = /(?:cm|سم|س\.م|سنتيمتر|سنتى|سنتي)(?![a-zء-ي])/i;
+  const DIM_N = '(\\d{1,4}(?:[.,]\\d{1,2})?)';
+  const DIM_X = '\\s*(?:mm|cm)?\\s*[x×X*]\\s*';
+  const DIM_AX = '((?:ال|إ|ا)?(?:عرض|عمق|ارتفاع|إرتفاع|طول)|width|depth|height|length|[WDHL])';
+  const DIM_SEP = '\\s*[x×X*_]\\s*';
+  const dnum = s => num(String(s).replace(',', '.'));   // "18,5" is 18.5, never 185
+  function axisOf(word) {
+    const w = String(word).toLowerCase();
+    if (/عرض|width|^w$/.test(w)) return 'w';
+    if (/عمق|depth|طول|length|^d$|^l$/.test(w)) return 'd';
+    if (/رتفاع|height|^h$/.test(w)) return 'h';
+    return null;
+  }
+  // The last "A x B x C" axis label in `text`, as ['h','w','d'], or null.
+  function axisOrder(text) {
+    const re = new RegExp(DIM_AX + DIM_SEP + DIM_AX + DIM_SEP + DIM_AX, 'gi');
+    let m, last = null;
+    while ((m = re.exec(text))) {
+      const o = [axisOf(m[1]), axisOf(m[2]), axisOf(m[3])];
+      if (o[0] && o[1] && o[2] && new Set(o).size === 3) last = o;
+    }
+    return last;
+  }
+  // To cm. A stated unit wins, except that nothing in a home is 3 m on a side,
+  // so a "سم" triple reading 1880 x 700 x 700 is millimetres mislabelled.
+  function toCm(raw, unit) {
+    const max = Math.max.apply(null, raw.filter(v => v != null));
+    const mm = unit === 'mm' || max > 300 || (unit !== 'cm' && max > 250);
+    return raw.map(v => (v == null ? v : Math.round((mm ? v / 10 : v) * 10) / 10));
+  }
+  function unitIn(text) {
+    // The LAST unit word wins: it is the one nearest the numbers.
+    let at = -1, unit = null, m;
+    const scan = (re, u) => { const g = new RegExp(re.source, 'gi'); while ((m = g.exec(text))) if (m.index >= at) { at = m.index; unit = u; } };
+    scan(DIM_MM, 'mm'); scan(DIM_CM, 'cm');
+    return unit;
+  }
+  function tripleOf(hay) {
+    const re = new RegExp('(^|[^\\d.,])' + DIM_N + DIM_X + DIM_N + DIM_X + DIM_N + '(?![\\d])', 'g');
+    let m;
+    while ((m = re.exec(hay))) {
+      const start = m.index + m[1].length, end = m.index + m[0].length;
+      const before = hay.slice(Math.max(0, start - 90), start);
+      const near = before.slice(-28);
+      // A shipping box is not the product, but "بدون الكرتونة" (without the carton) is.
+      if (!/بدون\s*(?:ال)?كرتون/.test(near) &&
+          /شحن|الشحنة|كرتون|العبوة|التغليف|shipping|packag|carton/i.test(near)) continue;
+      const raw = [dnum(m[2]), dnum(m[3]), dnum(m[4])];
+      if (raw.some(v => !(v > 0))) continue;
+      const after = hay.slice(end, end + 16);
+      // A label after the numbers counts only bracketed right there, "… 550 (D*H*W)";
+      // an unbracketed one is usually the heading of the NEXT line.
+      const afterOrder = (hay.slice(end, end + 40).match(/^\s*(?:mm|cm|مم|ملم|مللي|مليمتر|ملليمتر|سم)?\s*\(([^)]{3,40})\)/i) || [])[1] || '';
+      const unit = unitIn(after.slice(0, 10)) || unitIn(before);
+      const cm = toCm(raw, unit);
+      const order = axisOrder(before) || axisOrder(afterOrder) || ['w', 'd', 'h'];
+      const out = {};
+      order.forEach((ax, i) => { out[ax] = cm[i]; });
+      if ([out.w, out.d, out.h].some(v => v > 400)) continue;
+      return { w: out.w, d: out.d, h: out.h };
+    }
+    return undefined;
+  }
+  /* A tall appliance read as wider than tall means the store's own axis labels
+     contradict its numbers. Showing nothing sends the shopper to the showroom;
+     showing it would fail them at the doorway check on made-up figures. */
+  function plausibleDims(d, family) {
+    if (!d || !TALL[family] || !d.w || !d.d || !d.h) return d;
+    return d.h >= Math.max(d.w, d.d) ? d : undefined;
+  }
   function dimsOf(hay) {
     const grab = (labels) => {
       for (const L of labels) {
-        const re = new RegExp(L + '\\s*[:\\-]?\\s*([\\d.]+)\\s*(?:cm|سم|س\\.م)?', 'i');
+        // Not followed by "x 123": then the label heads a triple, read below.
+        const re = new RegExp(L + '\\s*[:\\-]?\\s*(\\d+(?:[.,]\\d+)?)\\s*(mm|مم|ملم|cm|سم|س\\.م)?(?!\\s*[x×X*]\\s*\\d)', 'i');
         const m = hay.match(re);
-        if (m) { const v = num(m[1]); if (v > 5 && v < 400) return v; }
+        if (m) {
+          const unit = !m[2] ? null : /mm|مم|ملم/i.test(m[2]) ? 'mm' : 'cm';
+          const v = toCm([dnum(m[1])], unit)[0];
+          if (v > 5 && v < 400) return v;
+        }
       }
       return undefined;
     };
-    let w = grab(['width', 'العرض', 'عرض']);
-    let d = grab(['depth', 'العمق', 'عمق']);
-    let h = grab(['height', 'الارتفاع', 'الإرتفاع', 'ارتفاع', 'إرتفاع']);
-    if (w === undefined && d === undefined && h === undefined) {
-      const m = hay.match(/(\d{2,3}(?:\.\d)?)\s*[x×*]\s*(\d{2,3}(?:\.\d)?)\s*[x×*]\s*(\d{2,3}(?:\.\d)?)/);
-      if (m) { w = num(m[1]); d = num(m[2]); h = num(m[3]); }
-    }
+    const w = grab(['width', 'العرض', 'عرض']);
+    const d = grab(['depth', 'العمق', 'عمق']);
+    const h = grab(['height', 'الارتفاع', 'الإرتفاع', 'ارتفاع', 'إرتفاع']);
+    if (w !== undefined && d !== undefined && h !== undefined) return { w, d, h };
+    const t = tripleOf(hay);
+    if (t) return t;
     return (w || d || h) ? { w, d, h } : undefined;
   }
 
@@ -243,7 +324,15 @@
     '57646037': 'microwave', '112439376': 'small', '68782006': 'small',
     '185355010': 'small', '185364502': 'small', '81167227': 'small',
     '81170222': 'vacuum', '38022354': 'dishwasher',
+    // Real-store subcategories: products are filed under these, not the parents above.
+    '38022268': 'fridge', '38022269': 'fridge',        // نو فروست، ديفروست
+    '38005649': 'freezer', '38022353': 'freezer',      // فريزر رأسى، فريزر أفقى
+    '50846528': 'cooker', '50844229': 'cooker',        // 4 شعلة، 5 شعلة
+    '38022202': 'cooker',                              // أفران كهربائية
   };
+  /* Appliances that always stand taller than they are wide or deep. A freezer is
+     not one of them: a chest freezer is wider than tall. */
+  const TALL = { fridge: 1, washer: 1, dishwasher: 1, watercooler: 1 };
 
   /* ---------- main ---------- */
   function derive(p) {
@@ -256,7 +345,7 @@
       id: p.id, title, family,
       price: typeof p.price === 'number' ? p.price : num(p.price),
       brand: registeredBrand(p.brand) || brandOf(hay),
-      dims: dimsOf(hay),
+      dims: plausibleDims(dimsOf(hay), family),
       cap: capacityOf(hay),
       energy: energyOf(hay),
       color: colorOf(hay),

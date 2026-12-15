@@ -128,7 +128,7 @@ const page = (id, nameAr, nameEn) => `<!DOCTYPE html>
 <script src="../assets/js/catalog-i18n.js?v=g2" defer></script>
 <script src="../assets/js/nav.js?v=g58" defer></script>
 <script src="../assets/js/appshell.js?v=a7" defer></script>
-<script src="../assets/js/specs.js?v=a6" defer></script>
+<script src="../assets/js/specs.js?v=a9" defer></script>
 <script src="../assets/js/store.js?v=a7" defer></script>
 <script src="../assets/js/homes.js?v=a9" defer></script>
 <script src="../assets/js/prefs.js?v=a10" defer></script>

@@ -228,6 +228,9 @@ export async function openAccounts(file) {
           await store.linkIdentity(byEmail.id, { provider: identity.provider, sub: identity.sub, email: em, linkedAt: nowISO() });
           user = await store.getUser(byEmail.id);
         } else {
+          /* A provider-only account may see orders filed under its email, so
+             the provider must vouch for that email here too. */
+          if (!identity.emailVerified) return { error: 'email-unverified' };
           created = true;
           user = await store.createUser({
             id: 'u' + randomBytes(8).toString('hex'),

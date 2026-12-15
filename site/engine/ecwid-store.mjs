@@ -25,6 +25,12 @@
    is CLAIMED (claimed_until in the future) by an atomic UPDATE before anyone
    calls Ecwid, so two instances can never push the same order twice. Leases
    on whole jobs (a full sync) live in `state` as lease:<name>.
+
+   ONE SET OF TABLES PER ECWID STORE. Products, queues and customer links
+   mean nothing outside the store they came from, and a queued test order must
+   never be pushed into the real shop. So every store except the original test
+   store keeps its own tables, prefixed s<storeId>_. Switching
+   SADKO_ECWID_STORE_ID starts clean, deletes nothing, and can be switched back.
    ========================================================================== */
 
 import { openDb, storeSpec } from './db.mjs';
@@ -137,10 +143,32 @@ export const CLAIM_MS = 5 * 60_000;
    catalogue version like a product write does. */
 const CATALOG_STATE_KEYS = new Set(['ad_folders']);
 
-export async function openEcwidStore(file, { authToken } = {}) {
+/* The test store predates the prefixes, so its tables keep their bare names. */
+const UNPREFIXED_STORE = '142682751';
+const TABLES = /(?<!\bAS )\b(products|categories|state|payment_methods|shipping_methods|order_push_due|order_push|guest_order|customer_link_due|customer_link)\b/g;
+
+export function tablePrefix(storeId) {
+  const id = String(storeId || '');
+  if (!id || id === UNPREFIXED_STORE) return '';
+  if (!/^\d+$/.test(id)) throw new Error('ecwid store id must be a number');
+  return 's' + id + '_';
+}
+
+export async function openEcwidStore(file, { authToken, storeId } = {}) {
   const where = storeSpec(file);
-  const db = await openDb(where.spec, { authToken: authToken ?? where.authToken });
-  await db.migrate('ecwid', MIGRATIONS);
+  const raw = await openDb(where.spec, { authToken: authToken ?? where.authToken });
+  const prefix = tablePrefix(storeId);
+  const scoped = sql => (prefix ? sql.replace(TABLES, prefix + '$1') : sql);
+  const db = {
+    prepare: sql => raw.prepare(scoped(sql)),
+    batch: stmts => raw.batch(stmts.map(s => (typeof s === 'string' ? scoped(s) : s))),
+    close: () => raw.close(),
+  };
+  await raw.migrate(prefix + 'ecwid', MIGRATIONS.map(m => ({ ...m, sql: scoped(m.sql) })));
+  /* When this store's tables were first used. Accounts older than this belong
+     to the previous store and are not copied across (see ecwidBackfill). */
+  if (prefix) await db.prepare("INSERT OR IGNORE INTO state (key, value_json, updated_at) VALUES ('opened_at', ?, ?)")
+    .run(JSON.stringify(new Date().toISOString()), new Date().toISOString());
 
   const upsertSql = t =>
     `INSERT INTO ${t} (id, data_json, synced_at) VALUES (?,?,?) ` +

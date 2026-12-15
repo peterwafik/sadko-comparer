@@ -283,6 +283,21 @@ export function fromEcwidOrder(remote) {
   };
 }
 
+/* Which of the store's orders this account may see.
+
+   Registering with a password never proves the email is yours, and Ecwid files
+   every order (phone, showroom, the old site) under an email. So orders the
+   site did not place for this account are shown only when a sign-in provider
+   vouched for the address AND no password exists: a password could have been
+   set by whoever registered the address first. Everyone else still gets the
+   status and tracking of the orders they placed here. */
+export function visibleRemoteOrders(user, local = [], remote = []) {
+  const proven = !!user && !user.hasPassword && (user.providers || []).length > 0;
+  if (proven) return remote;
+  const mine = new Set(local.filter(o => o && o.ref).map(o => String(o.ref).toUpperCase()));
+  return remote.filter(r => r && mine.has(String(r.ref || '').toUpperCase()));
+}
+
 /* One list, from both places.
 
    The dedupe key is our own reference, which toEcwidOrder writes into

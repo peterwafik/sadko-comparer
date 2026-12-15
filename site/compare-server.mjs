@@ -64,7 +64,7 @@ import { openAnalytics, EVENT_TYPES, FUNNEL_STAGES } from './engine/analytics.mj
 /* Ecwid — design: docs/superpowers/specs/2026-09-15-ecwid-integration-design.md
    plus revision 2 (2026-09-21). Everything is behind SADKO_ECWID; with the flag
    unset every catalogue path behaves exactly as it did before. */
-import { openEcwidStore } from './engine/ecwid-store.mjs';
+import { openEcwidStore, tablePrefix } from './engine/ecwid-store.mjs';
 import { openEcwidApi } from './engine/ecwid-api.mjs';
 import { createEcwidSync } from './engine/ecwid-sync.mjs';
 import { createEcwidSource } from './engine/ecwid-source.mjs';
@@ -73,7 +73,7 @@ import { deriveRails, deriveBanners, resolveRailCategories } from './engine/ecwi
 import { toStorefrontMethods, FALLBACK_METHODS } from './engine/ecwid-payments.mjs';
 import { toStorefrontShipping, rateCard } from './engine/ecwid-shipping.mjs';
 import { sizeClassOf } from './engine/size-class.mjs';
-import { mergeOrders } from './engine/ecwid-customers.mjs';
+import { mergeOrders, visibleRemoteOrders } from './engine/ecwid-customers.mjs';
 import { validateGuestOrder, guestUserOf, guestCustomerOf } from './engine/guest-orders.mjs';
 import { repriceLines } from './engine/order-pricing.mjs';
 import { resolveCategory, repointCategoryPage, retargetCategoryPage } from './engine/category-alias.mjs';
@@ -1803,7 +1803,7 @@ export function ready() {
       }
     };
     [ECWID_STORE, ACCOUNTS, CATALOG_ADMIN, ANALYTICS, ADMIN_AUTH, ADMIN_TICKETS] = await Promise.all([
-      ECWID_ON ? open('ecwid', () => openEcwidStore(path.join(ROOT, 'data', 'ecwid.db'))) : false,
+      ECWID_ON ? open('ecwid', () => openEcwidStore(path.join(ROOT, 'data', 'ecwid.db'), { storeId: ECWID_STORE_ID })) : false,
       open('accounts', () => openAccounts(path.join(ROOT, 'data', 'accounts.json'))),
       open('catalog-admin', () => openCatalogAdmin(path.join(ROOT, 'data', 'catalog-admin.db'))),
       open('analytics', () => openAnalytics(path.join(ROOT, 'data', 'analytics.db'))),
@@ -2630,8 +2630,13 @@ async function ecwidBackfill() {
   const out = { customers: 0, orders: 0 };
   if (!est) return out;
   if (adb) {
+    /* Set only for a store that replaced another one: accounts made before the
+       switch were the old store's (test shoppers) and are not copied into the
+       new one. They are still linked the moment they order or edit something. */
+    const since = await est.getState('opened_at');
     for (const u of await adb.listUsersAdmin()) {
       if (!u.email) continue;
+      if (since && String(u.createdAt) < since) continue;
       const row = await est.customerLinkRow(u.email);
       if (row && row.linked_at) continue;
       await est.enqueueCustomerLink(u.email);
@@ -2755,11 +2760,13 @@ async function adsInFolder(api, slot) {
    slot the environment leaves unset can be set up from the portal, whose
    folder id is kept in the site settings. Mutated in place, because the
    Ecwid sync holds a reference to ECWID_AD_FOLDERS. */
+/* Folder ids belong to one Ecwid store, so each store has its own setting. */
+const AD_FOLDERS_KEY = 'ads.folders' + (tablePrefix(ECWID_STORE_ID) ? '.' + ECWID_STORE_ID : '');
 async function loadAdFolderSettings() {
   const c = catalogAdmin();
   if (!c) return;
   let saved = {};
-  try { saved = (await c.getSetting('ads.folders', {})) || {}; } catch (e) { saved = {}; }
+  try { saved = (await c.getSetting(AD_FOLDERS_KEY, {})) || {}; } catch (e) { saved = {}; }
   for (const s of AD_SLOTS)
     if (!ENV_AD_FOLDERS[s] && /^\d+$/.test(String(saved[s] || ''))) ECWID_AD_FOLDERS[s] = String(saved[s]);
 }
@@ -3782,7 +3789,7 @@ export async function handle(req, res) {
           });
         }
         if (rest === 'ads/setup' && req.method === 'POST') {
-          const saved = (await cadm.getSetting('ads.folders', {})) || {};
+          const saved = (await cadm.getSetting(AD_FOLDERS_KEY, {})) || {};
           const NAMES = { hero: 'إعلانات · البانر الرئيسى', wide: 'إعلانات · عريض', square: 'إعلانات · مربع' };
           try {
             for (const s of AD_SLOTS) {
@@ -3791,7 +3798,7 @@ export async function handle(req, res) {
               if (r && r.id) { saved[s] = String(r.id); ECWID_AD_FOLDERS[s] = String(r.id); }
             }
           } catch (e) { return ecwidFailed(e); }
-          await cadm.setSetting('ads.folders', saved, actor);
+          await cadm.setSetting(AD_FOLDERS_KEY, saved, actor);
           try { await ecwidSync().syncAdFolders(); ecwidSource().invalidate(); } catch (e) {}
           return json(200, { ok: true, folders: ECWID_AD_FOLDERS });
         }
@@ -4550,7 +4557,7 @@ export async function handle(req, res) {
            our own SDK- reference, so an order placed here and mirrored back
            appears once. */
         const local = await db.ordersFor(me.id);
-        const remote = await remoteOrdersCached(me.email);
+        const remote = visibleRemoteOrders(me, local, await remoteOrdersCached(me.email));
         return json(200, {
           orders: remote.length ? mergeOrders(local, remote) : local,
           ecwidLinked: remote.length > 0,

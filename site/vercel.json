@@ -17,6 +17,25 @@
       "includeFiles": "{category/*.html,data/*.json}"
     }
   },
+  "redirects": [
+    {"source":"/(.*)-p(\\d{6,})","destination":"/product?id=$2","permanent":true},
+    {"source":"/(.*)-c(\\d{6,})","destination":"/category/$2","permanent":true},
+    {"source":"/about-sadko","destination":"/about","permanent":true},
+    {"source":"/stores-location","destination":"/showrooms","permanent":true},
+    {"source":"/terms-conditions","destination":"/terms","permanent":true},
+    {"source":"/shipping-payment-info","destination":"/delivery","permanent":true},
+    {"source":"/return-policy","destination":"/warranty","permanent":true},
+    {"source":"/track-your-order","destination":"/orders","permanent":true},
+    {"source":"/search","destination":"/shop","permanent":true},
+    {"source":"/account/favorites","destination":"/saved","permanent":true},
+    {"source":"/account/(.*)","destination":"/account","permanent":true},
+    {"source":"/category/technology","destination":"/shop","permanent":true},
+    {"source":"/author/(.*)","destination":"/about","permanent":true},
+    {"source":"/%D8%AB%D9%84%D8%A7%D8%AC%D8%A7%D8%AA","destination":"/category/38003882","permanent":true},
+    {"source":"/%D9%81%D8%B1%D9%8A%D8%B2%D8%B1%D8%A7%D8%AA","destination":"/category/38005648","permanent":true},
+    {"source":"/%D8%A3%D9%81%D8%B1%D8%A7%D9%86","destination":"/category/38003799","permanent":true},
+    {"source":"/%D8%BA%D8%B3%D8%A7%D9%84%D8%A7%D8%AA","destination":"/category/38005652","permanent":true}
+  ],
   "rewrites": [
     {
       "source": "/api/:path*",
@@ -42,6 +61,15 @@
     }
   ],
   "headers": [
+    {
+      "source": "/assets/fonts/(.*)",
+      "headers": [
+        {
+          "key": "cache-control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
     {
       "source": "/assets/img/(.*)",
       "headers": [

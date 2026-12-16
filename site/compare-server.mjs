@@ -87,6 +87,7 @@ import { phoneMatches, publicStatus } from './engine/order-track.mjs';
 import { mkdir } from 'node:fs/promises';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import QRCode from 'qrcode';
+import { dangerouslyDeleteByTag } from '@vercel/functions';
 import { openAdminAuth } from './engine/admin-auth.mjs';
 import { SECTIONS, sectionOf, allowed, canManage, canSetRole } from './engine/admin-perms.mjs';
 import { cleanLayout, defaultLayout, pinOrder, publicLayout } from './engine/shop-layout.mjs';
@@ -1935,10 +1936,39 @@ function setEditableCache(res) {
    (stale-while-revalidate), so a visitor never waits on a cold instance. A
    price or stock change still reaches the page within ~30 s. The browser may
    reuse its copy for 30 s, which spares a second 250 KB download when a
-   shopper goes shop -> product -> back. Nothing here is per-visitor. */
+   shopper goes shop -> product -> back. Nothing here is per-visitor.
+
+   The CDN keeps its copy for a day (2026-12-16). At ten minutes, anyone who
+   opened the shop after a quiet spell waited about 5 s for the catalogue to
+   be rebuilt. What keeps a day-old copy from showing an old price is the tag:
+   catalogueChanged() deletes the copies as soon as a change reaches us. */
+const CATALOG_TAG = 'catalogue';
 function setCatalogCache(res) {
   res.setHeader('cache-control', 'public, max-age=30');
-  res.setHeader('vercel-cdn-cache-control', 'public, s-maxage=30, stale-while-revalidate=600');
+  res.setHeader('vercel-cdn-cache-control', 'public, s-maxage=30, stale-while-revalidate=86400');
+  res.setHeader('vercel-cache-tag', CATALOG_TAG);
+}
+
+/* The catalogue changed (an Ecwid webhook, an admin edit, the daily sync):
+   drop this instance's copy and the CDN's, so the next visitor gets the new
+   one. Not called by the routine poll, which usually finds nothing new. Off
+   Vercel there is no CDN and the delete does nothing. A failed delete only
+   means the copy is refreshed by the next visit instead. */
+function catalogueChanged() {
+  ecwidSource().invalidate();
+  if (!ON_VERCEL) return;
+  bg(Promise.resolve().then(() => dangerouslyDeleteByTag(CATALOG_TAG))
+    .catch(e => console.error('[cdn] catalogue purge:', (e && e.message) || e)));
+}
+
+/* What the shop's front page draws from (/data/products.json?lite=1): the
+   card teaser instead of the whole description, and no gallery or old store
+   address. 60 KB on the wire instead of 160, so a slow phone sees products
+   seconds sooner; shop.js fetches the full list once they are on screen. */
+const LITE_DESC = 200;                     // storefront.js card() shows 120, after trimming
+function liteShape(p) {
+  const { url, images, description, ...rest } = p;
+  return { ...rest, description: String(description || '').slice(0, LITE_DESC) };
 }
 
 /* An ADMIN_CONTENT file as the site should serve it: the owner's saved edit
@@ -2106,7 +2136,8 @@ const authErr = (code, lang) => ({ error: code, message: (AUTH_MSG[code] || AUTH
 /* ================= http ================= */
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
-  '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.mp4': 'video/mp4' };
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.mp4': 'video/mp4',
+  '.woff2': 'font/woff2' };
 
 /* diagnostics harness hook: importing this module with SADKO_NO_SERVE=1 gives a
    test script the adapters without binding the port */
@@ -2663,7 +2694,7 @@ export async function maintenance({ full = true } = {}) {
   };
   const es = ecwidSync();
   if (es) {
-    if (full) await step('sync', async () => { const r = await es.syncAll(); ecwidSource().invalidate(); return r; });
+    if (full) await step('sync', async () => { const r = await es.syncAll(); catalogueChanged(); return r; });
     await step('backfill', ecwidBackfill);
     await step('orders', () => es.pushPendingOrders(ORDER_LOADERS));
     await step('customers', () => es.linkPendingCustomers(LINK_LOADER, 200));
@@ -2721,11 +2752,11 @@ function isAdProduct(p) {
    than the next poll. */
 async function refreshProduct(id) {
   try { await ecwidSync().applyProductEvent({ entityId: id, eventType: 'product.updated' }); } catch (e) {}
-  try { ecwidSource().invalidate(); } catch (e) {}
+  try { catalogueChanged(); } catch (e) {}
 }
 async function afterAdChange(id) {
   try { await ecwidSync().syncAdFolders(); } catch (e) {}
-  if (id) await refreshProduct(id); else { try { ecwidSource().invalidate(); } catch (e) {} }
+  if (id) await refreshProduct(id); else { try { catalogueChanged(); } catch (e) {} }
 }
 
 /* A data: URL from the browser → bytes. 3 MB, because Vercel refuses request
@@ -3195,7 +3226,7 @@ export async function handle(req, res) {
 
     res.statusCode = 200; res.end('ok');            // acknowledge, then work
 
-    const done = () => ecwidSource().invalidate();
+    const done = () => catalogueChanged();
     if (/^product\./.test(ev.eventType)) {
       /* Also re-read the ad folders, when any are configured.
 
@@ -3799,7 +3830,7 @@ export async function handle(req, res) {
             }
           } catch (e) { return ecwidFailed(e); }
           await cadm.setSetting(AD_FOLDERS_KEY, saved, actor);
-          try { await ecwidSync().syncAdFolders(); ecwidSource().invalidate(); } catch (e) {}
+          try { await ecwidSync().syncAdFolders(); catalogueChanged(); } catch (e) {}
           return json(200, { ok: true, folders: ECWID_AD_FOLDERS });
         }
         if (rest === 'ads/preview' && req.method === 'GET') {
@@ -3993,6 +4024,7 @@ export async function handle(req, res) {
         const b = await readJson(req, 60000);
         const layout = cleanLayout(b && b.layout);
         await cadm.setSetting('shop.layout', layout, actor);
+        catalogueChanged();                  // the rails carry the pinned order
         return json(200, { ok: true, layout });
       }
       /* A brand logo: stored with the site's uploads (Ecwid has no brand
@@ -4044,7 +4076,7 @@ export async function handle(req, res) {
         const img = decodeImage(((await readJson(req, 6_000_000)) || {}).data);
         if (!img) return formErr('bad-image');
         try { await api.uploadCategoryImage(decodeURIComponent(seg[2]), img.buf, img.mime); } catch (e) { return ecwidFailed(e); }
-        try { await ecwidSync().syncCategories(); ecwidSource().invalidate(); } catch (e) {}
+        try { await ecwidSync().syncCategories(); catalogueChanged(); } catch (e) {}
         await cadm.log(actor, 'ecwid.category.image', seg[2], null);
         return json(200, { ok: true });
       }
@@ -4362,7 +4394,7 @@ export async function handle(req, res) {
           ? 'Ecwid is not connected. Check the token in /etc/sadko.env.'
           : 'إكويد غير متصل. تحقّق من المفتاح في /etc/sadko.env.' });
         const r = await es.syncAll();
-        ecwidSource().invalidate();
+        catalogueChanged();
         await cadm.log(actor, 'ecwid.sync', null, r);
         return json(200, { ok: true, ...r, ecwid: ecwidSource().describe() });
       }
@@ -4830,7 +4862,8 @@ export async function handle(req, res) {
        made a moment ago should be on the next page load. */
     await ecwidFresh();
     try {
-      const list = await mergedCatalog();
+      const all = await mergedCatalog();
+      const list = u.searchParams.get('lite') === '1' ? all.map(liteShape) : all;
       const src = ecwidSource();
       const from = src.activeSource();
       res.setHeader('content-type', 'application/json; charset=utf-8');

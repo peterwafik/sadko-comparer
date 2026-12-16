@@ -555,8 +555,8 @@
           'الطلبات المعلَّمة «طلب من خدمة العملاء» سجّلها فريق صادكو بعد اتصالك أو زيارتك للمعرض.',
           'Orders marked "via customer care" were recorded by the SADKO team after you called or visited a showroom.') + '</p>' : '') +
         '<div class="note note--soft small mt16">' + t(
-          'سُجِّل الطلب لدينا وستتواصل معك خدمة العملاء على 19140 لتأكيد التوصيل والتركيب ورسومهما. ولا يوجد دفع إلكترونى بالبطاقة فى هذه النسخة.',
-          'Your order is recorded and customer care will contact you on 19140 to confirm delivery, installation and their charges. Online card payment is not available on this version.') + '</div>';
+          'سُجِّل الطلب لدينا وستتواصل معك خدمة العملاء على 19140 لتأكيد مواعيد التوصيل والتركيب وأى رسوم لم تُحسب بعد. ولا يوجد دفع إلكترونى بالبطاقة فى هذه النسخة.',
+          'Your order is recorded and customer care will contact you on 19140 to confirm delivery and installation times and any charge not calculated yet. Online card payment is not available on this version.') + '</div>';
     }
     function payName(k) {
       /* An Ecwid method id first: that is what checkout sends now, and it is

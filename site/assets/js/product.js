@@ -206,17 +206,10 @@
       const hasWas = isFinite(was) && isFinite(now) && was > now && was > 0;
       const offPct = hasWas ? Math.round((was - now) / was * 100) : 0;
       return '<h1 class="pdp__title" style="font:900 clamp(1.3rem,3vw,1.9rem) Cairo,sans-serif;margin:0 0 10px;line-height:1.4">' + esc(dispTitle) + '</h1>' +
-        '<div class="chips mt8">' +
-          (s.brand ? '<span class="chip">' + esc(t(s.brand.ar, s.brand.en)) + '</span>' : '') +
-          (s.headline ? '<span class="chip chip--mute">' + A.num(s.headline.v) + ' ' + esc(t(s.headline.u, s.headline.uEn)) + '</span>' : '') +
-          (s.energy.cls ? '<span class="chip chip--ok">' + t('كفاءة طاقة ', 'Energy class ') + esc(s.energy.cls) + '</span>' : '') +
-          (s.energy.inverter ? '<span class="chip chip--ok">' + t('انفرتر', 'Inverter') + '</span>' : '') +
-        '</div>' +
-        '<p class="pdp__price" style="font:900 1.8rem Cairo,sans-serif;color:var(--accent-ink);margin:16px 0 4px">' + A.money(p.price) +
+        '<p class="pdp__price" style="font:900 1.8rem Cairo,sans-serif;color:var(--accent-ink);margin:16px 0">' + A.money(p.price) +
           (hasWas ? ' <s class="pdp__was" style="font-size:.62em;font-weight:600;color:var(--muted)">' + A.money(was) + '</s>' +
                     ' <em class="pdp__off">-' + offPct + '%</em>' : '') +
         '</p>' +
-        '<p class="muted small pdp__caveat" style="margin:0 0 16px">' + t('سعر صادكو وقت آخر تحديث للكتالوج. أكّد السعر قبل الشراء.', 'SADKO price at the last catalogue update. Confirm before buying.') + '</p>' +
         stockLine(p) +
         (out ? '<p class="note note--warn" style="margin:0 0 16px">' +
                  t('هذا المنتج غير متوفر حالياً. يمكنك حفظه أو الاتصال بخدمة العملاء على 19140 للسؤال عن موعد توفره.',
@@ -365,7 +358,7 @@
       if (s.family === 'fridge' || s.family === 'freezer') items.push({ k: 'hm', text: t('اترك مسافة تهوية ٥–١٠ سم خلف الجهاز وفوقه، واتركه قائماً ٤ ساعات قبل تشغيله بعد النقل.', 'Leave 5–10 cm of ventilation behind and above it, and let it stand for 4 hours after transport before switching on.') });
       if (s.family === 'washer') items.push({ k: 'hm', text: t('تحتاج إلى خرطوم مياه وصرف قريب، ويجب نزع مسمار الأمان قبل أول غسلة.', 'Needs a water inlet and drain nearby, and the transit bolts must be removed before the first wash.') });
       if (s.family === 'cooker') items.push({ k: 'hm', text: t('يحتاج البوتاجاز إلى وصلة غاز وفنى معتمد، فلا تركّبه بنفسك.', 'A cooker needs a gas connection fitted by an approved technician. Do not install it yourself.') });
-      if (s.f.warranty) items.push({ k: 'ok', text: t('يذكر الوصف ضماناً لمدة ' + s.f.warranty + ' سنة، فاطلب بطاقة الضمان والفاتورة عند الاستلام.', 'The description mentions a ' + s.f.warranty + '-year warranty. Ask for the warranty card and invoice on delivery.') });
+      if (s.warranty) items.push({ k: 'ok', text: t('يذكر الوصف ضماناً لمدة ' + s.warranty.ar + '، فاطلب بطاقة الضمان والفاتورة عند الاستلام.', 'The description mentions a warranty: ' + s.warranty.en + '. Ask for the warranty card and invoice on delivery.') });
       else items.push({ k: 'hm', text: t('مدة الضمان غير مذكورة هنا، اسأل عنها قبل الشراء واحتفظ بالفاتورة.', 'Warranty length is not stated here. Ask before buying and keep the invoice.') });
 
       // "a cheaper model does nearly the same job" — only when it is genuinely true
@@ -432,26 +425,43 @@
     }
 
     /* ---- 5. raw specs, with honest gaps ---- */
+    /* Every side is named, because "60 × 85 × 59" leaves the shopper to work out
+       which one is the width. When the store gave three numbers and never said
+       which is which, they are printed as written and no side is claimed. */
+    function dimsText(d) {
+      if (!d) return null;
+      const cm = ' ' + t('سم', 'cm');
+      if (d.raw) return d.raw.join(' × ') + cm;
+      const sides = [[t('العرض', 'W'), d.w], [t('العمق', 'D'), d.d], [t('الارتفاع', 'H'), d.h]].filter(x => x[1]);
+      return sides.length ? sides.map(x => x[0] + ' ' + x[1]).join(' × ') + cm : null;
+    }
+    function dimsTag(d) {
+      return d.part === 'indoor' ? t(' (الوحدة الداخلية)', ' (indoor unit)')
+        : d.part === 'nostand' ? t(' (بدون القاعدة)', ' (without stand)') : '';
+    }
+    /* A description line that is nothing but the warranty term, now that the
+       term has its own row. A line that adds something ("الهيئة العربية
+       للتصنيع") is kept. */
+    function onlyWarranty(x) {
+      const line = ((x.k || '') + ' ' + (x.v || '')).trim();
+      return /ضمان/.test(line) && !S.norm(line)
+        .replace(/ضمان|سنوات|سنين|[أا]?عوام|سن[ةه]|سنتين|سنتان|عامين|واحد[ةه]|شامل|مجان[يى]|لمد[ةه]|years?|\d+|ال|[\s:.()\-]/gi, '');
+    }
+
     function specsPanel(p, s) {
       const d = s.dims || {};
       const rows = [
         [t('الماركة', 'Brand'), s.brand ? t(s.brand.ar, s.brand.en) : null],
         [t('السعة', 'Capacity'), s.headline ? A.num(s.headline.v) + ' ' + t(s.headline.u, s.headline.uEn) : null],
-        // All three known: the usual W × D × H. Only some known: just those,
-        // each named, so no "?" placeholder ever reaches the table.
-        (d.w && d.d && d.h)
-          ? [t('الأبعاد (ع × ع × ا)', 'Dimensions (W × D × H)'), [d.w, d.d, d.h].join(' × ') + ' ' + t('سم', 'cm')]
-          : [t('الأبعاد', 'Dimensions'), (d.w || d.d || d.h)
-              ? [[t('العرض', 'W'), d.w], [t('العمق', 'D'), d.d], [t('الارتفاع', 'H'), d.h]]
-                  .filter(x => x[1]).map(x => x[0] + ' ' + x[1]).join(' · ') + ' ' + t('سم', 'cm')
-              : null],
+        [t('الأبعاد', 'Dimensions') + dimsTag(d), dimsText(d)],
+        [t('أبعاد الوحدة الخارجية', 'Outdoor unit dimensions'), dimsText(s.dimsOut)],
         [t('كفاءة الطاقة', 'Energy class'), s.energy.cls || null],
         [t('انفرتر', 'Inverter'), s.energy.inverter ? t('نعم', 'Yes') : null],
         [t('اللون', 'Finish'), s.color ? t(s.color.ar, s.color.key) : null],
         [t('عدد الأبواب', 'Doors'), s.f.doors || null],
         [t('الدقة', 'Resolution'), s.f.resolution || null],
         [t('قدرة التبريد', 'Cooling capacity'), s.cap.btu ? A.num(s.cap.btu) + ' BTU' : null],
-        [t('الضمان', 'Warranty'), s.f.warranty ? t(s.f.warranty + ' سنة', s.f.warranty + ' years') : null],
+        [t('الضمان', 'Warranty'), s.warranty ? t(s.warranty.ar, s.warranty.en) : null],
       ];
       /* One "Specifications" list. The facts read from the product (brand,
          capacity, ...) and Ecwid's own fields (code, weight) come first, then
@@ -470,7 +480,7 @@
       /* A description line that only repeats a fact above ("الماركة سامسونج")
          is dropped, so the list does not say the same thing twice. */
       const said = new Set(facts.map(f => (f.k + ' ' + f.v).replace(/\s+/g, ' ').trim()));
-      const lines = descLines(p).filter(x => !x.v || !said.has(((x.k ? x.k + ' ' : '') + x.v).replace(/\s+/g, ' ').trim()));
+      const lines = descLines(p).filter(x => !(s.warranty && onlyWarranty(x))).filter(x => !x.v || !said.has(((x.k ? x.k + ' ' : '') + x.v).replace(/\s+/g, ' ').trim()));
       const li = x => x.h
         ? '<li class="spec-list__h">' + esc(x.h) + '</li>'
         : '<li>' + (x.k ? '<b>' + esc(x.k) + ':</b> ' : '') + '<span' + (x.ltr ? ' class="ltr"' : '') + '>' + esc(x.v) + '</span></li>';

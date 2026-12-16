@@ -900,7 +900,7 @@ test('every generated category page keeps the load-bearing stylesheet order', ()
   for (const f of files) {
     const html = read('category/' + f);
     const order = [...html.matchAll(/<link rel="stylesheet" href="\.\.\/assets\/css\/([a-z]+)\.css/g)].map(m => m[1]);
-    assert.deepEqual(order, ['category', 'app', 'storefront'], f + ' stylesheet order: ' + order.join(' -> '));
+    assert.deepEqual(order, ['fonts', 'category', 'app', 'storefront'], f + ' stylesheet order: ' + order.join(' -> '));
     // and the page must be able to render the browse view at all
     assert.ok(html.includes('assets/js/shop-core.js'), f + ' missing shop-core.js');
     assert.ok(html.includes('assets/js/storefront.js'), f + ' missing storefront.js');

@@ -35,6 +35,13 @@
     _cache = fetch(P('data/products.json')).then(r => r.json()).then(d => d.products || []).catch(() => []);
     return _cache;
   }
+  /* The light list the shop's front page draws from first (compare-server.mjs
+     liteShape). Any problem with it falls back to the full list. */
+  function productsLite() {
+    return fetch(P('data/products.json?lite=1')).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(d => { if (!d.products || !d.products.length) throw new Error('empty'); return d.products; })
+      .catch(() => products());
+  }
   function byId(id) { return products().then(list => list.find(p => String(p.id) === String(id)) || null); }
   function inCategory(cid) { return products().then(list => list.filter(p => String(p.categoryId) === String(cid))); }
 
@@ -183,6 +190,6 @@
       (ctaLabel ? '<a class="btn btn--teal" href="' + ctaHref + '">' + esc(ctaLabel) + '</a>' : '') + '</div>';
   }
 
-  window.skApp = { EN, t, esc, P, qs, money, num, date, products, categories, byId, inCategory,
+  window.skApp = { EN, t, esc, P, qs, money, num, date, products, productsLite, categories, byId, inCategory,
                    CATS, catName, catHref, liveCats, footer, empty };
 })();

@@ -1100,6 +1100,11 @@
     // counts, the band counts) agrees about what the category contains.
     withFamily(state);
     if (C.isBrowse(state)) {
+      // Search and filters read whole descriptions: wait for the full list.
+      if (CACHE.lite) {
+        root.innerHTML = '<div class="empty">' + t('جارى التحميل…', 'Loading…') + '</div>';
+        return;                            // loadFull() renders when it arrives
+      }
       renderBrowse(root, state, CACHE.products);
     } else {
       // Leaving browse for the hub: `go()` reaches here through render()
@@ -1113,7 +1118,19 @@
       renderHub(root, CACHE.products, CACHE.promos);
     }
   }
-  window.addEventListener('popstate', render);
+  window.addEventListener('popstate', function () { if (CACHE) render(); });
+
+  // The front page is on screen from the light list; bring in the full one.
+  // The page is drawn again only if the shopper has already moved on to a
+  // search or a filter, which is waiting for it.
+  function loadFull() {
+    window.skApp.products().then(function (list) {
+      if (list && list.length) CACHE.products = list;
+      CACHE.lite = false;
+      if (window.skSpecs && window.skSpecs.forget) window.skSpecs.forget();
+      if (C.isBrowse(C.parseState(location.search))) render();
+    });
+  }
 
   function boot() {
     // promos.json is now fetched everywhere. It used to be skipped on the pinned
@@ -1184,8 +1201,9 @@
     var shopLayout = fixedPage ? Promise.resolve(null)
       : fetch(P('data/shop.json')).then(function (r) { return r.ok ? r.json() : null; })
         .catch(function () { return null; });
+    var lite = !fixedPage && !C.isBrowse(C.parseState(location.search)) && !!window.skApp.productsLite;
     Promise.all([
-      window.skApp.products(),
+      lite ? window.skApp.productsLite() : window.skApp.products(),
       promos,
       logos,
       collections,
@@ -1198,9 +1216,11 @@
         logos: res[2] || {},
         collections: (res[3] && res[3].collections) || null,
         cats: res[4] || [],
-        layout: res[5] || null
+        layout: res[5] || null,
+        lite: lite
       };
       render();
+      if (lite) loadFull();
     });
   }
 

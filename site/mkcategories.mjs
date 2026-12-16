@@ -111,9 +111,12 @@ const page = (id, nameAr, nameEn) => `<!DOCTYPE html>
 <title>${escHtml(nameAr)} | صادكو جروب</title>
 <meta name="description" content="تصفّح ${escHtml(nameAr)} من صادكو جروب، بالسعر والصورة والمواصفات.">
 <link rel="icon" href="../assets/img/sadko-logo-256.png?v=2">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://d2j6dbq0eux0bg.cloudfront.net">
+<!-- The shop data, asked for with the page instead of after its scripts. -->
+<link rel="preload" as="fetch" href="../data/products.json" crossorigin>
+<link rel="preload" as="fetch" href="../data/categories.json" crossorigin>
+<link rel="preload" as="fetch" href="../data/highlights.json" crossorigin>
+<link rel="stylesheet" href="../assets/css/fonts.css?v=1">
 <link rel="stylesheet" href="../assets/css/category.css?v=c14">
 <link rel="stylesheet" href="../assets/css/app.css?v=a20">
 <link rel="stylesheet" href="../assets/css/storefront.css?v=s10">
@@ -127,14 +130,14 @@ const page = (id, nameAr, nameEn) => `<!DOCTYPE html>
 <footer data-footer></footer>
 <script src="../assets/js/catalog-i18n.js?v=g2" defer></script>
 <script src="../assets/js/nav.js?v=g58" defer></script>
-<script src="../assets/js/appshell.js?v=a7" defer></script>
-<script src="../assets/js/specs.js?v=a9" defer></script>
+<script src="../assets/js/appshell.js?v=a8" defer></script>
+<script src="../assets/js/specs.js?v=a11" defer></script>
 <script src="../assets/js/store.js?v=a7" defer></script>
 <script src="../assets/js/homes.js?v=a9" defer></script>
 <script src="../assets/js/prefs.js?v=a10" defer></script>
 <script src="../assets/js/shop-core.js?v=s12" defer></script>
 <script src="../assets/js/storefront.js?v=s10" defer></script>
-<script src="../assets/js/shop.js?v=s21" defer></script>
+<script src="../assets/js/shop.js?v=s22" defer></script>
 </body>
 </html>
 `;

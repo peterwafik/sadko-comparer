@@ -30,9 +30,9 @@
 <title>إتمام الطلب | صادكو جروب</title>
 <meta name="description" content="سجّل دخولك أو أنشئ حساباً فى صادكو لإتمام طلبك ومتابعته، ولتكون الترشيحات على مقاس منزلك.">
 <link rel="icon" href="assets/img/sadko-logo-256.png?v=2">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="preload" as="font" type="font/woff2" href="assets/fonts/cairo-v31-arabic.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="assets/fonts/cairo-v31-latin.woff2" crossorigin>
+<link rel="stylesheet" href="assets/css/fonts.css?v=1">
 <link rel="stylesheet" href="assets/css/app.css?v=a20">
 </head>
 <body>
@@ -41,7 +41,7 @@
   <div class="phero__inner">
     <p class="phero__crumb"><a href="./" data-i18n="crumb-home">الرئيسية</a> ← <a href="cart" data-i18n="crumb-cart">سلة التسوق</a> ← <span data-i18n="crumb-here">إتمام الطلب</span></p>
     <h1 class="phero__title" data-i18n="title">إتمام الطلب</h1>
-    <p class="phero__sub" data-i18n="sub">اكتب بيانات التوصيل واختر طريقة الدفع. ونعرض إجمالى الأجهزة فقط، أما رسوم التوصيل والتركيب فتُؤكَّد معك هاتفياً قبل أى تنفيذ.</p>
+    <p class="phero__sub" data-i18n="sub">اكتب بيانات التوصيل واختر طريقة الدفع. وبعد اختيار المحافظة تظهر رسوم التوصيل فى ملخص الطلب، أما رسوم التركيب فتؤكدها معك خدمة العملاء قبل أى تنفيذ.</p>
   </div>
 </section>
 
@@ -52,16 +52,16 @@
 <footer data-footer></footer>
 
 <script src="assets/js/nav.js?v=g58" defer></script>
-<script src="assets/js/appshell.js?v=a18" defer></script>
-<script src="assets/js/specs.js?v=a9" defer></script>
+<script src="assets/js/appshell.js?v=a19" defer></script>
+<script src="assets/js/specs.js?v=a11" defer></script>
 <script src="assets/js/store.js?v=a7" defer></script>
 <script src="assets/js/auth.js?v=a6" defer></script>
 <script src="assets/js/homes.js?v=a12" defer></script>
-<script src="assets/js/checkout.js?v=a16" defer></script>
+<script src="assets/js/checkout.js?v=a17" defer></script>
 <script>
 window.addEventListener('DOMContentLoaded', () => {
   const T = { 'crumb-home':'Home','crumb-cart':'Shopping cart','crumb-here':'Checkout','title':'Checkout',
-    'sub':'Enter your delivery details and choose how to pay. We show the goods subtotal only. Delivery and installation charges are confirmed with you by phone before anything is fulfilled.',
+    'sub':'Enter your delivery details and choose how to pay. Once you choose your governorate, the delivery fee appears in the order summary. Customer care confirms any installation charge with you before anything is fulfilled.',
     'loading':'Loading…' };
   if (window.skLang && window.skLang.get() === 'en') {
     document.documentElement.lang='en'; document.documentElement.dir='ltr';

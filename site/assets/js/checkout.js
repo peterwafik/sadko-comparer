@@ -159,8 +159,11 @@
         '<div class="note note--soft small mt16">' + (QUOTE && QUOTE.quotable
           ? t('رسوم التوصيل محسوبة من أسعار الشحن لمنطقتك وحجم كل جهاز. رسوم التركيب تُؤكَّد معك قبل التنفيذ.',
               'Delivery is calculated from the shipping rates for your area and the size of each appliance. Installation is confirmed with you before fulfilment.')
-          : t('تختلف رسوم التوصيل والتركيب بحسب الجهاز والعنوان، وتُؤكَّد معك قبل التنفيذ، ولذلك لا نعرضها هنا صفراً.',
-              'Delivery and installation charges depend on the appliance and your address and are confirmed with you before fulfilment, which is why we do not show them as zero here.')) + '</div>' +
+          : !CHOSEN_GOV
+          ? t('اختر المحافظة لتظهر رسوم التوصيل هنا. رسوم التركيب تُؤكَّد معك قبل التنفيذ.',
+              'Choose your governorate and the delivery fee appears here. Installation is confirmed with you before fulfilment.')
+          : t('لا يمكن حساب رسوم التوصيل تلقائياً لهذا الطلب. تؤكدها معك خدمة العملاء مع رسوم التركيب قبل التنفيذ.',
+              'The delivery fee cannot be calculated automatically for this order. Customer care confirms it with you, along with installation, before fulfilment.')) + '</div>' +
         '</div>';
     }
 
@@ -302,8 +305,8 @@
 
             '<div id="coErr"></div>' +
             '<button class="btn btn--primary btn--block mt16" type="submit">' + t('أكّد الطلب', 'Place the order') + '</button>' +
-            '<p class="muted small mt8">' + t('بتأكيد الطلب تسجّله لدينا، وستتصل بك خدمة العملاء على 19140 لتأكيد المواعيد ورسوم التوصيل والتركيب قبل أى تنفيذ.',
-              'Placing the order records it with us; customer care will call you on 19140 to confirm timing and the delivery and installation charges before anything is fulfilled.') + '</p>' +
+            '<p class="muted small mt8">' + t('بتأكيد الطلب تسجّله لدينا، وستتصل بك خدمة العملاء على 19140 لتأكيد المواعيد وأى رسوم لا تظهر فى ملخص الطلب، مثل التركيب، قبل أى تنفيذ.',
+              'Placing the order records it with us; customer care will call you on 19140 to confirm timing and any charge not shown in the order summary, such as installation, before anything is fulfilled.') + '</p>' +
           '</form></div></div>' +
         '<div id="coSummary">' + summary(items, true) + '</div></div>';
     }
@@ -455,8 +458,11 @@
       root.innerHTML = '<div class="panel" style="max-width:680px;margin:0 auto;text-align:center">' +
         '<h2 class="panel__h" style="justify-content:center">' + t('تم تسجيل طلبك', 'Your order is recorded') + '</h2>' +
         '<p style="font:900 1.6rem Cairo,sans-serif;color:var(--accent-ink);margin:14px 0" class="ltr">' + esc(o.ref) + '</p>' +
-        '<p class="muted">' + t('احتفظ برقم الطلب هذا. وستتواصل معك خدمة العملاء على الرقم الذى سجّلته لتأكيد المواعيد ورسوم التوصيل والتركيب.',
-          'Keep this order reference. Customer care will contact you on the number you gave to confirm timing and the delivery and installation charges.') + '</p>' +
+        '<p class="muted">' + (o.totals && o.totals.deliveryFee != null
+          ? t('احتفظ برقم الطلب هذا. وستتواصل معك خدمة العملاء على الرقم الذى سجّلته لتأكيد المواعيد ورسوم التركيب.',
+              'Keep this order reference. Customer care will contact you on the number you gave to confirm timing and any installation charge.')
+          : t('احتفظ برقم الطلب هذا. وستتواصل معك خدمة العملاء على الرقم الذى سجّلته لتأكيد المواعيد ورسوم التوصيل والتركيب.',
+              'Keep this order reference. Customer care will contact you on the number you gave to confirm timing and the delivery and installation charges.')) + '</p>' +
         '<ul class="specs mt16" style="text-align:start">' +
           '<li><span class="k">' + t('إجمالى الأجهزة', 'Goods subtotal') + '</span><span class="v">' + A.money(o.subtotal) + '</span></li>' +
           (o.totals && o.totals.coupon && o.totals.discount > 0

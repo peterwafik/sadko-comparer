@@ -100,16 +100,65 @@ test('real-store subcategories get their family: no-frost and defrost fridges, f
   assert.equal(fam(38022202), 'cooker');   // أفران كهربائية
 });
 
-test('a fridge or washer whose own axis labels make it wider than tall shows no dimensions', () => {
-  /* Haier washer 793198268: the store labels these numbers height_depth_width,
-     which would make a 59.5 cm machine 85 cm wide and fail every doorway check.
-     Showing nothing ("ask the showroom") is honest; guessing the axes is not. */
+test('a fridge or washer is always tallest, so a reversed axis label is turned upright', () => {
+  /* An Arabic heading typed left to right comes out reversed: Haier washer
+     793198268 says height_depth_width over 595*510*850, i.e. 85 cm wide and
+     59.5 tall. No such machine exists, so the two ends swap. */
   const washer = '(الارتفاع_العمق_العرض)مم الصافي: 595*510*850 الوزن الاجمالي(كجم): 63';
-  assert.equal(dims(washer, { categoryId: 38003963 }), undefined);
-  // The same text on an uncategorised product is left alone: no family, no rule.
-  assert.ok(dims(washer));
+  near(dims(washer, { categoryId: 38003963 }), { w: 59.5, d: 51, h: 85 });
+  near(dims('العرض 630 mm العمق 1020 mm الإرتفاع 670 mm', { categoryId: 38003963 }), { w: 63, d: 67, h: 102 });
+  // The same text on an uncategorised product is left as labelled: no family, no rule.
+  near(dims(washer), { w: 85, d: 51, h: 59.5 });
   // A chest freezer IS wider than tall, so freezers are exempt.
-  assert.ok(dims('الأبعاد ( العرض × العمق × الارتفاع ) مم : 1315 × 765 × 910', { categoryId: 38022353 }));
+  near(dims('الأبعاد ( العرض × العمق × الارتفاع ) مم : 1315 × 765 × 910', { categoryId: 38022353 }), { w: 131.5, d: 76.5, h: 91 });
+});
+
+test('dash and slash triples are read when an axis heading comes first', () => {
+  near(dims('الابعاد الخارجية عرض - عمق - ارتفاع /سم: 73 - 69.3 - 171.5 كفاءة الطاقة', { categoryId: 38022268 }), { w: 73, d: 69.3, h: 171.5 });
+  near(dims('الابعاد الخارجية عرض - عمق - ارتفاع /سم: 62-63-164.5 كفاءة'), { w: 62, d: 63, h: 164.5 });
+  assert.equal(dims('التردد 50 - 60 - 70 هرتز'), undefined);
+  // "7" has lost a digit: that side is dropped, the others stay.
+  near(dims('عرض - عمق - ارتفاع /سم: 7 - 64 - 172', { categoryId: 38022268 }), { w: undefined, d: 64, h: 172 });
+});
+
+test('three numbers that each carry their own axis word, before or after the number', () => {
+  near(dims('182 سم ارتفاع × 75 سم عرض × 72.5 سم عمق الحماية'), { w: 75, d: 72.5, h: 182 });
+  near(dims('أبعاد المنتج 35العمق x 65العرض x 14الارتفاع سم'), { w: 65, d: 35, h: 14 });
+  near(dims('885 mm (الارتفاع) 900 mm (العرض) 600 mm (العمق)'), { w: 90, d: 60, h: 88.5 });
+  near(dims('أبعاد الوحدة: الطول 245 × العرض 235 × الارتفاع 98 مم'), { w: 23.5, d: 24.5, h: 9.8 });
+  // Model number, then "label number" pairs: the 220 belongs to the model.
+  near(dims('FDF - 220 ارتفاع 875 mm عرض 715 mm العمق 705 mm السعة 165 L'), { w: 71.5, d: 70.5, h: 87.5 });
+});
+
+test('every spelling of "height" is read, and a following word is not glued to the number', () => {
+  near(dims('الأبعاد: العرض:1200 ملم - االعمق : 725 ملم - الأرتفاع : 850 مم'), { w: 120, d: 72.5, h: 85 });
+  near(dims('الأبعاد: عرض 43 - ارتفاع 63 - العمق 44 ضمان سنة'), { w: 43, d: 44, h: 63 });
+});
+
+test('an AC reports the indoor unit, with the outdoor unit kept apart', () => {
+  const s = S.derive({ id: 1, title: 'x', categoryId: 38032005, description:
+    'الحجم (طول × ارتفاع × عمق سم): الوحدة الداخلية: (1110 × 295 × 210) - الوحدة الخارجية: (880 × 710 × 340) كفاءة' });
+  near(s.dims, { w: 111, d: 21, h: 29.5 });
+  assert.equal(s.dims.part, 'indoor');
+  near(s.dimsOut, { w: 88, d: 34, h: 71 });
+});
+
+test('a TV is wide, then tall, then thin, and is measured without its stand', () => {
+  near(dims('بواسطة LG Shield 1228 x 715 x 70.8 معالج', { categoryId: 38022381 }), { w: 122.8, d: 7.1, h: 71.5 });
+  const d = dims('بالحامل (العرضxالارتفاعxالعمق): 957.8x609x157 مم بدون حامل (العرضxالارتفاعxالعمق): 957.8x558.8x76.3 مم', { categoryId: 38022381 });
+  near(d, { w: 95.8, d: 7.6, h: 55.9 });
+  assert.equal(d.part, 'nostand');
+});
+
+test('the inside of an oven is never the size of the cooker', () => {
+  const c = { categoryId: 50844229 };
+  near(dims('الأبعاد الداخلية :- عرض × عمق × ارتفاع 490X380x760 ضمان', { ...c, title: 'فرن كريازي 5 ش 60 * 90 شبك زهر' }), { w: 90, d: 60, h: undefined });
+  near(dims('الأبعاد : عرض 80 - عمق 60 ابعاد الفرن : عرض 76 - عمق 49 - ارتفاع 38 ستانلس', c), { w: 80, d: 60, h: undefined });
+});
+
+test('numbers with no axis words are kept as written, so the page claims no side', () => {
+  assert.deepEqual(dims('أبعاد المنتج 25 x 26 x 18 سم').raw, [25, 26, 18]);
+  assert.equal(dims('الأبعاد ( العرض × العمق × الارتفاع ) سم : 25 x 26 x 18').raw, undefined);
 });
 
 test('the centimetre shapes the parser always handled still work', () => {
@@ -117,4 +166,16 @@ test('the centimetre shapes the parser always handled still work', () => {
   near(dims('Width 59.5, Depth 64.5 and Height 101.5'), { w: 59.5, d: 64.5, h: 101.5 });
   near(dims('عرض 55 سم'), { w: 55, d: undefined, h: undefined });
   near(dims('55 x 62 x 153'), { w: 55, d: 62, h: 153 });
+});
+
+test('a TV size that cannot belong to its screen is not shown (55" listed at 145 cm, Samsung 722003798)', () => {
+  const size = 'Set Size without Stand (WxHxD): 1450.9 x 831.9 x 25.7 mm';
+  assert.equal(dims(size, { categoryId: 38022381, title: 'تليفزيون سامسونج 55 بوصة' }), undefined);
+  near(dims(size, { categoryId: 38022381, title: 'تليفزيون سامسونج 65 بوصة' }), { w: 145.1, d: 2.6, h: 83.2 });
+});
+
+test('a capacity whose unit is in the label is read, and the freezer compartment is not', () => {
+  const litre = d => S.derive({ id: 1, title: 'ثلاجة كريازى سولتير تربو - ليد سيلفر KH371NV/2', description: d }).cap.litre;
+  assert.equal(litre('الماركة: كريازى السعة اللترية: 370 نو فروست سعة الفريزر باللتر: 83'), 370);
+  assert.equal(litre('الماركة: كريازى سعة الفريزر باللتر: 83'), undefined);
 });

@@ -83,7 +83,8 @@ test('product edits go to Ecwid, never to a site overlay', () => {
 test('after an Ecwid write the mirror is refreshed at once, not on the next poll', () => {
   const fn = /async function refreshProduct\(id\) \{[\s\S]*?\n\}/.exec(src)[0];
   assert.match(fn, /applyProductEvent\(\{ entityId: id/);
-  assert.match(fn, /invalidate\(\)/);
+  assert.match(fn, /catalogueChanged\(\)/);
+  assert.match(src, /function catalogueChanged\(\) \{\s+ecwidSource\(\)\.invalidate\(\);/);
 });
 
 /* ------------------------------- the panel ------------------------------ */

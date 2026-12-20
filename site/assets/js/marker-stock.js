@@ -7,6 +7,7 @@
 
    A marker's link is one of:
      soon?c=<key> / soon?cat=…   nothing stocked by definition -> hidden
+     "" or "#"                   goes nowhere -> hidden
      shop?cat=<id>[&q=word]      hidden when the shop would list 0 products
                                  for it (same filter shop.js uses: category
                                  plus its sub-categories, narrowed by q)
@@ -41,9 +42,12 @@
     return null;
   }
 
-  /* Known to be empty without looking at the catalogue. */
+  /* Known to be empty without looking at the catalogue: a soon link, or no
+     link at all (an empty href or a bare "#" goes nowhere, so no marker). */
   function emptyByLink(href) {
-    var l = linkOf(href);
+    var raw = String(href == null ? '' : href).trim();
+    if (!raw || raw === '#') return true;
+    var l = linkOf(raw);
     return !!(l && l.kind === 'soon');
   }
 

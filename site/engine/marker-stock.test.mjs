@@ -54,6 +54,14 @@ test('soon links and empty shop links are hidden; stocked and other links stay',
   assert.deepEqual(hidden, ['أنظمة صوت', 'قسم فارغ', 'مفارم']);
 });
 
+test('a marker with no link (empty or "#") is hidden', () => {
+  assert.equal(MS.emptyByLink(''), true);
+  assert.equal(MS.emptyByLink('#'), true);
+  assert.equal(MS.emptyByLink(undefined), true);
+  assert.equal(MS.emptyByLink('product?id=1'), false);
+  assert.equal(MS.emptyByLink('shop?cat=1'), false);
+});
+
 test('a failed catalogue load hides only the soon links', () => {
   assert.deepEqual(MS.emptyMarkers(sections, [], cats, core).map(e => e.key), ['أنظمة صوت']);
   assert.deepEqual(MS.emptyMarkers(sections, null, null, core).map(e => e.key), ['أنظمة صوت']);

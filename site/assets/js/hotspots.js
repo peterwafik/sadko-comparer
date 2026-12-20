@@ -115,6 +115,9 @@ function mountHotspots(container, api, sections) {
                // (m_<room>.jpg). Falls back to the desktop coords if not given.
                mfx: h.mfx ?? h.fx, mfy: h.mfy ?? h.fy,
                at: h.at ?? 0.55, span: h.span ?? 0.38,
+               // nothing in the store for this appliance: never shown (see
+               // assets/js/marker-stock.js; api.hideEmptyMarkers below)
+               empty: !!h._empty,
                x: 0, y: 0, vis: false, op: 0, lw: 0, lh: 0, side: '', sx: 0, sy: 0 };
     });
     layer.appendChild(g);
@@ -381,7 +384,7 @@ function mountHotspots(container, api, sections) {
          than slid in from the edge onto whatever wall happens to be there. */
       const lw = layer.clientWidth || m.r.width, lh = layer.clientHeight || m.r.height;
       pts.forEach(p => {
-        const out = p.off || p.bx < -2 || p.bx > lw + 2 || p.by < -2 || p.by > lh + 2;
+        const out = p.it.empty || p.off || p.bx < -2 || p.bx > lw + 2 || p.by < -2 || p.by > lh + 2;
         p.it.cropped = out;
         p.it.el.classList.toggle('hs-spot--cropped', out);
         if (out) p.it.vis = false;
@@ -646,7 +649,7 @@ function mountHotspots(container, api, sections) {
         // actually holding the screen instead of merely being non-zero.
         const roomOp = parseFloat(seg.el.style.opacity) || 0;
         const on = seg.visible && gr.si === act && roomOp > 0.5;
-        gr.items.forEach(it => { it.el.style.opacity = on ? 1 : 0; it.el.style.pointerEvents = on ? 'auto' : 'none'; it.vis = on; it.op = on ? 1 : 0; });
+        gr.items.forEach(it => { it.el.style.opacity = on ? 1 : 0; it.el.style.pointerEvents = on ? 'auto' : 'none'; it.vis = on && !it.empty; it.op = on ? 1 : 0; });
         gr.on = on;
         gr.el.style.opacity = on ? 1 : 0;
         gr.el.style.pointerEvents = 'none';
@@ -663,7 +666,7 @@ function mountHotspots(container, api, sections) {
           // a dock jump can start the glide rooms away, and the target's markers
           // must not hover (or be clickable) over the scenes flying past.
           const on = seg.visible && gr.si === act;
-          gr.items.forEach(it => { it.el.style.opacity = on ? 1 : 0; it.el.style.pointerEvents = on ? 'auto' : 'none'; it.vis = on; it.op = on ? 1 : 0; });
+          gr.items.forEach(it => { it.el.style.opacity = on ? 1 : 0; it.el.style.pointerEvents = on ? 'auto' : 'none'; it.vis = on && !it.empty; it.op = on ? 1 : 0; });
           gr.on = on;
           gr.el.style.opacity = on ? 1 : 0;
           gr.el.style.pointerEvents = 'none';
@@ -677,7 +680,7 @@ function mountHotspots(container, api, sections) {
         const op = smooth(1 - Math.abs(pr - it.at) / half);
         it.el.style.opacity = op;
         it.el.style.pointerEvents = op > 0.5 ? 'auto' : 'none';
-        it.vis = op > 0.05; it.op = op;
+        it.vis = op > 0.05 && !it.empty; it.op = op;
       });
       // Gate on the engine's own scene visibility (crossfade-aware), so markers
       // exist exactly while their room is on screen — including the landing frame.
@@ -721,8 +724,22 @@ function mountHotspots(container, api, sections) {
   api.enterShowcase = enterShowcase;
   // QA: what the marker layer last drew against (tools / Playwright checks).
   api.hotspotState = () => ({ paintKey, groups: groups.map(g => g && { si: g.si, on: g.on,
-    items: g.items.map(it => ({ key: it.key, x: it.x, y: it.y, cropped: !!it.cropped, op: it.op })) }) });
+    items: g.items.map(it => ({ key: it.key, x: it.x, y: it.y, cropped: !!it.cropped, empty: !!it.empty, op: it.op })) }) });
   api.exitShowcase = exitShowcase;
+  /* Hide markers whose appliance has no products (owner's rule 2026-12-20).
+     list = [{ section: <section id>, key: <marker's Arabic key> }]. Called once
+     the catalogue has loaded; a hidden marker is treated exactly like a cropped
+     one (invisible, unclickable, out of the label layout). */
+  api.hideEmptyMarkers = list => {
+    const want = new Set((list || []).map(e => e.section + '|' + e.key));
+    let n = 0;
+    groups.forEach(g => g && g.items.forEach(it => {
+      const sid = sections[g.si] && sections[g.si].id;
+      if (want.has(sid + '|' + it.key) && !it.empty) { it.empty = true; n++; }
+    }));
+    if (n) { place(); layoutLabels(true); }
+    return n;
+  };
 
   /* ---- open ON a room's showcase frame -----------------------------------
      A section may declare `openShowcase: true` to say "this page starts here".

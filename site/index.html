@@ -37,7 +37,9 @@
 <script src="assets/js/nav.js?v=g58" defer></script>
 <script src="assets/js/catalog-i18n.js?v=g3" defer></script>
 <script src="assets/js/scenes.js?v=g6" defer></script>
-<script src="assets/js/hotspots.js?v=g53" defer></script>
+<script src="assets/js/shop-core.js?v=s12" defer></script>
+<script src="assets/js/marker-stock.js?v=g1" defer></script>
+<script src="assets/js/hotspots.js?v=g54" defer></script>
 <script src="assets/js/modebar.js?v=m9" defer></script>
 <script src="assets/js/guide.js?v=g25" defer></script>
 <link rel="stylesheet" href="assets/css/site.css?v=g20">
@@ -325,7 +327,31 @@ window.addEventListener('DOMContentLoaded', () => {
     ],
   });
 
+  /* No products for an appliance = no marker on it (owner, 2026-12-20).
+     "Coming soon" links are known empty up front, so they never flash on.
+     Shop links are checked against the live catalogue once the page has
+     settled (assets/js/marker-stock.js), with the shop's own filter. A failed
+     load hides nothing more. */
+  const MS = window.skMarkerStock;
+  if (MS) SECTIONS.forEach(s => (s.hotspots || []).forEach(h => { if (MS.emptyByLink(h.href)) h._empty = true; }));
+
   mountHotspots(document.getElementById('world'), api, SECTIONS);
+
+  if (MS && window.skShopCore && api.hideEmptyMarkers) {
+    const list = url => fetch(url).then(r => (r.ok ? r.json() : null)).then(d => (d && d.products) || []);
+    const C = window.skShopCore;
+    const checkStock = () => Promise.all([
+      list('data/products.json?lite=1'),
+      fetch('data/categories.json').then(r => (r.ok ? r.json() : null)).then(d => (d && d.categories) || []),
+    ]).then(([lite, cats]) => {
+      const empty = MS.emptyMarkers(SECTIONS, lite, cats, C, null);
+      /* The light list trims descriptions, so a search word found only deep in
+         one can count 0 there. Before hiding a shop link, confirm on the full list. */
+      if (!empty.some(e => !MS.emptyByLink(e.href))) return empty;
+      return list('data/products.json').then(full => MS.emptyMarkers(SECTIONS, full, cats, C, null));
+    }).then(empty => api.hideEmptyMarkers(empty)).catch(() => {});
+    (window.requestIdleCallback || (fn => setTimeout(fn, 1500)))(checkStock, { timeout: 4000 });
+  }
 
   // The rotating offers board used to hang on the family room's gallery wall.
   // That room is no longer reached — the flight is cut before it — so there is

@@ -158,7 +158,7 @@ function mountGuide(container, api, sections) {
         : 'فى عجلة من أمرك؟ اضغط على اسم أى غرفة هنا لتنتقل مباشرة إلى أفضل لقطة فيها، مع إضاءة كل علامات الأجهزة الموجودة بها فى الوقت نفسه.',
     },
     {
-      sel: () => container.querySelector('.hs-layer .hs-group .hs-spot'),
+      sel: () => container.querySelector('.hs-layer .hs-group .hs-spot:not(.hs-spot--cropped)'),
       title: EN ? 'Pulsing markers = shop categories' : 'العلامات النابضة = فئات التسوّق',
       body: EN
         ? 'Every pulsing marker sits on an appliance in the scene. Click one and it opens a page with every product in that category: TVs, air conditioners, refrigerators… and more.'

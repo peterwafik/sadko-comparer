@@ -80,3 +80,44 @@ test('wiring: home page loads the modules and hides empty markers; hotspots trea
   assert.match(hs, /const out = p\.it\.empty \|\|/);
   assert.match(hs, /api\.hideEmptyMarkers = /);
 });
+
+test('old category/<id> links are counted like shop?cat=<id>', () => {
+  assert.deepEqual(MS.linkOf('category/50318054'), { kind: 'shop', cat: '50318054', q: '' });
+  assert.deepEqual(MS.linkOf('category/222.html'), { kind: 'shop', cat: '222', q: '' });
+  assert.equal(MS.countFor('category/222', products, cats, core), 0);
+  assert.equal(MS.countFor('category/50318054', products, cats, core), 2);
+});
+
+/* The live case found on 2026-12-20: the saved scenes copy still held old
+   category pages (sound systems -> the TVs page, sewing machines -> small
+   appliances). The site swaps those for the built-in link, which for an
+   unstocked appliance is a soon link, so the marker must end up hidden. */
+test('a saved old category link on an unstocked appliance is hidden, as on the site', () => {
+  const SS = require(path.join(SITE, 'assets', 'js', 'scenes.js'));
+  const builtins = [{ label: 'أنظمة صوت وترفيه', _ar: 'أنظمة صوت وترفيه', href: 'soon?c=sound' },
+                    { label: 'تليفزيونات', _ar: 'تليفزيونات', href: 'shop?cat=50318054' }];
+  const saved = [{ label: { ar: 'أنظمة صوت وترفيه' }, href: 'category/38022381' },
+                 { label: { ar: 'تليفزيونات' }, href: 'category/38022381' }];
+  const eff = saved.map((h, i) => SS.effectiveHref(h, SS.builtinFor(builtins, h, i)));
+  assert.deepEqual(eff, ['soon?c=sound', 'shop?cat=50318054']);
+  assert.equal(MS.emptyByLink(eff[0]), true);
+  assert.equal(MS.emptyByLink(eff[1]), false);
+  // a link the owner chose on purpose is kept as is
+  assert.equal(SS.effectiveHref({ href: 'shop?cat=7' }, builtins[0]), 'shop?cat=7');
+});
+
+test('the home page keeps real soon links, so old saved links resolve to hidden', () => {
+  const index = readFileSync(path.join(SITE, 'index.html'), 'utf8');
+  assert.match(index, /const SOON = key => 'soon\?c=' \+ key;/);
+});
+
+test('admin scene editor marks the points the site hides', () => {
+  const admin = readFileSync(path.join(SITE, 'admin.html'), 'utf8');
+  const ed = readFileSync(path.join(SITE, 'assets', 'js', 'admin', 'pages-site.js'), 'utf8');
+  assert.match(admin, /assets\/js\/shop-core\.js\?v=/);
+  assert.match(admin, /assets\/js\/marker-stock\.js\?v=/);
+  assert.match(ed, /function stockOff\(sceneId, h, i\)/);
+  assert.match(ed, /SS\.effectiveHref\(h, b\)/);
+  assert.match(ed, /' pin--off'/);
+  assert.match(ed, /chip--off/);
+});

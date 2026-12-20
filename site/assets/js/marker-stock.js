@@ -8,7 +8,8 @@
    A marker's link is one of:
      soon?c=<key> / soon?cat=…   nothing stocked by definition -> hidden
      "" or "#"                   goes nowhere -> hidden
-     shop?cat=<id>[&q=word]      hidden when the shop would list 0 products
+     shop?cat=<id>[&q=word] /
+     category/<id>               hidden when the shop would list 0 products
                                  for it (same filter shop.js uses: category
                                  plus its sub-categories, narrowed by q)
      anything else               left alone
@@ -27,6 +28,8 @@
      ".html" suffix are tolerated, since saved copies have used each. */
   function linkOf(href) {
     var s = String(href || '').trim().replace(/^\.?\//, '');
+    var c = /^category\/(\d{1,20})(?:\.html)?$/.exec(s);
+    if (c) return { kind: 'shop', cat: c[1], q: '' };
     var m = /^([a-z-]+)(?:\.html)?(?:\?(.*))?$/i.exec(s);
     if (!m) return null;
     var page = m[1].toLowerCase();

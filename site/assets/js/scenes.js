@@ -127,7 +127,15 @@
     return Promise.race([got, timer]);
   }
 
-  var api = { apply: apply, load: load, HREF: HREF, sameImage: sameImage, builtinFor: builtinFor, textCurrent: textCurrent };
+  /* The link the site really opens for a saved point: an old built category
+     page is replaced by the built-in point's own link (as apply() does). The
+     admin editor uses this so it judges the same link the visitor gets. */
+  function effectiveHref(h, b) {
+    var href = String((h && h.href) || '');
+    return (b && b.href && LEGACY.test(href)) ? String(b.href) : href;
+  }
+
+  var api = { apply: apply, load: load, HREF: HREF, LEGACY: LEGACY, effectiveHref: effectiveHref, sameImage: sameImage, builtinFor: builtinFor, textCurrent: textCurrent };
   root.skScenes = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

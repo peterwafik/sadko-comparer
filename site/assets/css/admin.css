@@ -199,6 +199,10 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .crop--short { border-color: #fe9800; } .crop--short span { background: #b06a10; }
 /* a point whose appliance is cropped out on some screen */
 .pin.pin--warn { border-style: dashed; border-color: #e8590c; }
+/* a point the site hides: its link has no products (assets/js/marker-stock.js) */
+.pin.pin--off { opacity: .45; filter: grayscale(1); }
+.pin.pin--off i { text-decoration: line-through; }
+.chip.chip--off { background: #fdecec; color: #b23b3b; font-size: 10.5px; padding: 0 6px; }
 .stage__hint { position: absolute; bottom: 8px; inset-inline-start: 8px; background: rgba(10,20,22,.7); color: #fff; font-size: 11.5px; padding: 3px 9px; border-radius: 7px; z-index: 4; }
 .pin-list { display: grid; gap: 4px; max-height: 260px; overflow: auto; margin: 8px 0 0; }
 .pin-list button { display: flex; justify-content: space-between; gap: 8px; text-align: start; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 5px 9px; cursor: pointer; font-size: 12.5px; }

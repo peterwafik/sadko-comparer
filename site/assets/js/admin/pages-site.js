@@ -107,7 +107,12 @@
     group: 'site', icon: 'scene', label: ['مشاهد الصفحة الرئيسية', 'Home scenes'], source: 'site',
     sub: ['النصوص والنقاط التى يضغط عليها الزائر فى كل غرفة.', 'The text and the points visitors tap in each room.'],
     async render(el, ctx) {
-      const [c, targets] = await Promise.all([A.api('GET', 'content/scenes'), A.api('GET', 'site/link-targets')]);
+      /* The catalogue too: a point on an appliance the store has no products
+         for is hidden on the site (assets/js/marker-stock.js), and the editor
+         says so on that point. A failed load just leaves the notes out. */
+      const getList = (url, key) => fetch(url).then(r => (r.ok ? r.json() : null)).then(d => (d && d[key]) || []).catch(() => []);
+      const [c, targets, stockProducts, stockCats] = await Promise.all([A.api('GET', 'content/scenes'), A.api('GET', 'site/link-targets'),
+        getList('data/products.json', 'products'), getList('data/categories.json', 'categories')]);
       if (ctx.stale()) return;
       let data; try { data = JSON.parse(c.json); } catch (e) { data = null; }
       if (!data || !Array.isArray(data.scenes)) { el.innerHTML = '<div class="note note--bad">' + t('ملف المشاهد غير صالح.', 'The scenes file is not valid.') + '</div>'; return; }
@@ -146,6 +151,28 @@
           if (d) ['label', 'eyebrow', 'title', 'showcaseLabel'].forEach(k => { if (d[k]) sc[k] = JSON.parse(JSON.stringify(d[k])); });
         });
       }
+      /* Why the site hides a point for lack of stock, or null when it shows.
+         Judged on the link the visitor really gets (scenes.js effectiveHref:
+         an old category page gives way to the built-in point's link). */
+      const BUILT = {};
+      if (defs && Array.isArray(defs.scenes)) defs.scenes.forEach(d => {
+        BUILT[d.id] = (d.hotspots || []).map(b => Object.assign({}, b, { label: (b.label && b.label.ar) || b.label }));
+      });
+      const MS = window.skMarkerStock, CORE = window.skShopCore;
+      function stockOff(sceneId, h, i) {
+        if (!MS) return null;
+        const b = SS && SS.builtinFor ? SS.builtinFor(BUILT[sceneId] || [], h, i) : null;
+        const href = SS && SS.effectiveHref ? SS.effectiveHref(h, b) : String(h.href || '');
+        if (MS.emptyByLink(href)) return 'soon';
+        if (CORE && stockProducts.length && MS.countFor(href, stockProducts, stockCats, CORE, null) === 0) return 'empty';
+        return null;
+      }
+      const OFF_NOTE = {
+        soon: ['مخفية على الموقع: هذه النقطة لا تفتح قسماً به منتجات (صفحة «قريباً» أو بدون رابط). اختر لها قسماً به منتجات لتظهر.',
+               'Hidden on the site: this point opens no category with products ("coming soon" or no link). Pick a category with products to show it.'],
+        empty: ['مخفية على الموقع: لا توجد منتجات حالياً فى القسم الذى تفتحه. تظهر تلقائياً عندما تُضاف منتجات للقسم.',
+                'Hidden on the site: the category it opens has no products right now. It shows again by itself once products are added.'],
+      };
       const st = { i: 0, view: 'desk', sel: -1, dirty: false, crop: false };
       /* WHAT EACH SCREEN SHOWS. The site fills the screen with the room
          (object-fit:cover), so a screen whose shape differs from the picture
@@ -232,7 +259,7 @@
       }
       function pinHtml(h, i) {
         const x = st.view === 'desk' ? h.fx : (h.mfx ?? h.fx), y = st.view === 'desk' ? h.fy : (h.mfy ?? h.fy);
-        return '<button class="pin' + (i === st.sel ? ' sel' : '') + (x < 0.5 ? ' pin--r' : ' pin--l') + (hiddenOn(st.view, x, y).length ? ' pin--warn' : '') + '" data-pin="' + i + '" style="left:' + (x * 100) + '%;top:' + (y * 100) + '%"><i>' + esc(t(h.label.ar, h.label.en || h.label.ar)) + '</i></button>';
+        return '<button class="pin' + (i === st.sel ? ' sel' : '') + (x < 0.5 ? ' pin--r' : ' pin--l') + (hiddenOn(st.view, x, y).length ? ' pin--warn' : '') + (stockOff(data.scenes[st.i].id, h, i) ? ' pin--off' : '') + '" data-pin="' + i + '" style="left:' + (x * 100) + '%;top:' + (y * 100) + '%"><i>' + esc(t(h.label.ar, h.label.en || h.label.ar)) + '</i></button>';
       }
       function paintSide() {
         const box = el.querySelector('#pinSide');
@@ -240,12 +267,13 @@
         const sc = data.scenes[st.i];
         const h = sc.hotspots[st.sel];
         const list = '<div class="pin-list">' + sc.hotspots.map((p, i) => '<button data-pick="' + i + '" class="' + (i === st.sel ? 'on' : '') + '"><span>' +
-          esc(t(p.label.ar, p.label.en || p.label.ar)) + '</span><span class="muted tiny ltr">' + esc(p.href.replace('.html', '')) + '</span></button>').join('') + '</div>';
+          esc(t(p.label.ar, p.label.en || p.label.ar)) + (stockOff(sc.id, p, i) ? ' <span class="chip chip--off">' + t('مخفية', 'hidden') + '</span>' : '') + '</span><span class="muted tiny ltr">' + esc(p.href.replace('.html', '')) + '</span></button>').join('') + '</div>';
         box.innerHTML = (h
           ? '<div class="card" style="padding:12px 14px"><h2 style="font-size:14px">' + t('النقطة المحددة', 'Selected point') + '</h2>' +
             A.field(t('الاسم بالعربى', 'Name in Arabic'), '<input class="input" data-p="ar" value="' + esc(h.label.ar) + '" dir="rtl">') +
             A.field(t('الاسم بالإنجليزى', 'Name in English'), '<input class="input" data-p="en" value="' + esc(h.label.en || '') + '" dir="ltr">') +
             A.field(t('تفتح صفحة', 'Opens'), '<select class="select" data-p="href">' + linkOptions(h.href) + '</select>') +
+            (() => { const off = stockOff(sc.id, h, st.sel); return off ? '<div class="note note--warn small" style="margin-bottom:10px">' + esc(t(OFF_NOTE[off][0], OFF_NOTE[off][1])) + '</div>' : ''; })() +
             '<div class="small muted" style="margin-bottom:10px">' + t('الموضع: ', 'Position: ') + '<span dir="ltr" class="ltr">↔ ' +
               Math.round((st.view === 'desk' ? h.fx : h.mfx) * 100) + '%  ↕ ' + Math.round((st.view === 'desk' ? h.fy : h.mfy) * 100) + '%</span> · ' +
               (st.view === 'desk' ? t('كمبيوتر', 'desktop') : t('موبايل', 'phone')) + '</div>' +
@@ -267,6 +295,11 @@
           inp.oninput = inp.onchange = () => {
             if (inp.dataset.p === 'href') h.href = inp.value; else h.label[inp.dataset.p] = inp.value;
             dirty();
+            if (inp.dataset.p === 'href') {
+              const p = el.querySelector('[data-pin="' + st.sel + '"]');
+              if (p) p.classList.toggle('pin--off', !!stockOff(sc.id, h, st.sel));
+              paintSide(); return;
+            }
             const pin = el.querySelector('[data-pin="' + st.sel + '"] i');
             if (pin) pin.textContent = t(h.label.ar, h.label.en || h.label.ar);
           };

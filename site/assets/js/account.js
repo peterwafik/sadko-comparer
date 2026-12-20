@@ -112,7 +112,7 @@
               'Sign in to complete and track your orders, and get suggestions sized to your home.') + '</p>' +
 
             socialRow() +
-            '<div class="sk-auth__or"><span>' + t('أو بالبريد الإلكترونى', 'or with email') + '</span></div>' +
+            orDivider() +
 
             // login form
             '<form id="loginForm" class="sk-authform">' +
@@ -146,25 +146,23 @@
     }
 
     /* Social sign-in row. Google is a real, verified flow when a client id is
-       configured; otherwise the button explains (on click) how to enable it,
-       so the design still reads professionally in a demo. Extra providers
-       (Facebook/Apple) appear here automatically once the server advertises
-       them via /api/auth/config. */
+       configured. With none configured the row is left out entirely: a
+       customer must never meet a button that cannot work or a message meant
+       for whoever runs the server. Extra providers (Facebook/Apple) appear
+       here automatically once the server advertises them via /api/auth/config. */
+    function usableProviders() { return (cfg.providers || []).filter(p => p.mode === 'gis'); }
     function socialRow() {
-      const usable = (cfg.providers || []).filter(p => p.mode === 'gis');
-      let html = '<div class="sk-social">';
-      if (usable.length) {
-        html += usable.map(p => '<div class="prov-slot" data-prov="' + esc(p.id) + '" data-client="' + esc(p.clientId) + '"></div>').join('');
-      } else {
-        // styled placeholder so the intended design is visible without config
-        html += '<button type="button" class="sk-social__btn" id="googleDemo">' + googleIcon() +
-          '<span>' + t('المتابعة بحساب جوجل', 'Continue with Google') + '</span></button>';
-      }
-      html += '<div id="provErr"></div></div>';
-      return html;
+      const usable = usableProviders();
+      if (!usable.length) return '';
+      return '<div class="sk-social">' +
+        usable.map(p => '<div class="prov-slot" data-prov="' + esc(p.id) + '" data-client="' + esc(p.clientId) + '"></div>').join('') +
+        '<div id="provErr"></div></div>';
     }
-    function googleIcon() {
-      return '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M45.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8c-.5 2.7-2 5-4.4 6.6v5.5h7.1c4.1-3.8 6.6-9.4 6.6-16.1z"/><path fill="#34A853" d="M24 46c5.9 0 10.9-2 14.5-5.3l-7.1-5.5c-2 1.3-4.5 2.1-7.4 2.1-5.7 0-10.5-3.8-12.2-9h-7.3v5.7C8.1 41.1 15.4 46 24 46z"/><path fill="#FBBC05" d="M11.8 28.3c-.4-1.3-.7-2.7-.7-4.3s.2-2.9.7-4.3v-5.7H4.5C3 17 2.1 20.4 2.1 24s.9 7 2.4 10l7.3-5.7z"/><path fill="#EA4335" d="M24 10.7c3.2 0 6.1 1.1 8.4 3.3l6.3-6.3C34.9 4.1 29.9 2 24 2 15.4 2 8.1 6.9 4.5 14l7.3 5.7c1.7-5.2 6.5-9 12.2-9z"/></svg>';
+    /* "or with email" divider: only when there is something above it */
+    function orDivider() {
+      return usableProviders().length
+        ? '<div class="sk-auth__or"><span>' + t('أو بالبريد الإلكترونى', 'or with email') + '</span></div>'
+        : '';
     }
 
     /* guest place manager — reached from the "manage places" link, without
@@ -390,14 +388,6 @@
           firstInput && firstInput.focus();
         });
       }
-      /* demo Google button (no client id configured): explain, don't fake it */
-      const gd = $('#googleDemo');
-      gd && gd.addEventListener('click', () => {
-        msg($('#provErr'), 'soft', t(
-          'سيعمل الدخول بجوجل على الخادم بمجرد ضبط GOOGLE_CLIENT_ID، والتفعيل مجانى. وإلى ذلك الحين استخدم البريد الإلكترونى وكلمة المرور أدناه.',
-          'Google sign-in activates once GOOGLE_CLIENT_ID is set on the server. It is free to enable. Until then, use email and password below.'));
-      });
-
       const lo = $('#logoutBtn');
       lo && lo.addEventListener('click', async () => { await Au.logout(); render(null); });
 

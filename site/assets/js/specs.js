@@ -579,7 +579,7 @@
     if (/installation|التركيب/i.test(hay) && /القاهرة|cairo/i.test(hay))
       out.push({ key: 'install-area', ar: 'التركيب متاح فى القاهرة والجيزة والإسكندرية فقط، راجع التفاصيل قبل الشراء.', en: 'Installation is available in Cairo, Giza and Alexandria only, so check before buying.' });
     if (/no delivery charges|free\s*\)?\s*delivery|بدون\s*رسوم\s*توصيل/i.test(hay))
-      out.push({ key: 'free-delivery', ar: 'التوصيل مجانى للقاهرة والجيزة والإسكندرية حسب وصف المنتج.', en: 'Free delivery to Cairo, Giza and Alexandria per the product description.' });
+      out.push({ key: 'free-delivery', ar: 'التوصيل للقاهرة والجيزة والإسكندرية من 250 جنيه وبحد أقصى 350 جنيه.', en: 'Delivery to Cairo, Giza and Alexandria from EGP 250, max EGP 350.' });
     if (/north coast/i.test(hay) && /fees/i.test(hay))
       out.push({ key: 'coast-fee', ar: 'التوصيل للساحل الشمالى موسمى وعليه رسوم إضافية.', en: 'North Coast delivery is seasonal and carries an extra fee.' });
     return out;

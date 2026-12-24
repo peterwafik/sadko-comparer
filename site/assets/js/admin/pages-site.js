@@ -535,12 +535,12 @@
      CONTAIN is Ecwid category membership, and a category's picture is its
      Ecwid image: those buttons write to Ecwid at once. */
   const SECTION_NAMES = {
-    brands: ['تسوّق حسب الماركة', 'Shop by brand'], offers: ['عروض صادكو', 'SADKO offers'], adWide: ['إعلان عريض', 'Wide ad'],
+    brands: ['تسوّق حسب الماركة', 'Shop by brand'], offers: ['عروض صادكو', 'SADKO offers'], newArrivals: ['توفّر حديثاً (آخر المنتجات المضافة)', 'New arrivals (latest added)'], adWide: ['إعلان عريض', 'Wide ad'],
     categories: ['تسوّق حسب الفئة', 'Shop by category'], featured: ['مختارات صادكو (خصومات حقيقية)', 'SADKO picks (real discounts)'],
     bestSellers: ['الأكثر مبيعاً', 'Best sellers'],
   };
-  const TITLED = ['brands', 'offers', 'categories', 'featured', 'bestSellers'];
-  const LIMITED = ['offers', 'featured', 'bestSellers'];
+  const TITLED = ['brands', 'offers', 'newArrivals', 'categories', 'featured', 'bestSellers'];
+  const LIMITED = ['offers', 'newArrivals', 'featured', 'bestSellers'];
   A.page('shop', {
     group: 'site', icon: 'store', label: ['صفحة المتجر', 'Shop page'],
     sub: ['ترتيب أقسام صفحة المتجر، والماركات وشعاراتها، والعروض، والأكثر مبيعاً، والفئات.', 'The order of the shop page sections, brands and their logos, offers, best sellers and categories.'],

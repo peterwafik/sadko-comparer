@@ -8,17 +8,17 @@ import { phoneMatches, publicStatus } from './order-track.mjs';
    trackingNumber came back as trackingNumber plus an AUTO-generated
    trackingUrl https://track.aftership.com/<number>, and shipments []. */
 test('tracking is read from the order, or from its shipments', () => {
-  assert.deepEqual(trackingOf({ trackingNumber: 'MVX1' }), { number: 'MVX1', url: null });
+  assert.deepEqual(trackingOf({ trackingNumber: 'MVX1' }), { number: 'MVX1', url: 'https://movex.com.eg/track-shipment/?track=MVX1' });
   assert.deepEqual(trackingOf({ trackingNumber: 'MVX1', trackingUrl: 'https://movex.com.eg/track/1' }),
     { number: 'MVX1', url: 'https://movex.com.eg/track/1' });
-  assert.deepEqual(trackingOf({ shipments: [{ trackingNumber: 'MVX2' }] }), { number: 'MVX2', url: null });
+  assert.deepEqual(trackingOf({ shipments: [{ trackingNumber: 'MVX2' }] }), { number: 'MVX2', url: 'https://movex.com.eg/track-shipment/?track=MVX2' });
   assert.equal(trackingOf({}), null);
   assert.equal(trackingOf({ trackingNumber: '  ' }), null);
 });
 
 test("Ecwid's auto-generated AfterShip link is dropped: every parcel goes by Movex", () => {
   assert.deepEqual(trackingOf({ trackingNumber: 'MVX-TEST-7519', trackingUrl: 'https://track.aftership.com/MVX-TEST-7519' }),
-    { number: 'MVX-TEST-7519', url: null });
+    { number: 'MVX-TEST-7519', url: 'https://movex.com.eg/track-shipment/?track=MVX-TEST-7519' });
 });
 
 test('a site order picks up tracking from its Ecwid copy', () => {
@@ -26,8 +26,8 @@ test('a site order picks up tracking from its Ecwid copy', () => {
   const remote = [{ externalOrderId: 'SDK-AAAAAA', fulfillmentStatus: 'SHIPPED', trackingNumber: 'MVX9', items: [] }];
   const [o] = mergeOrders(local, remote);
   assert.equal(o.status, 'shipping');
-  assert.deepEqual(o.tracking, { number: 'MVX9', url: null });
-  assert.deepEqual(fromEcwidOrder(remote[0]).tracking, { number: 'MVX9', url: null });
+  assert.deepEqual(o.tracking, { number: 'MVX9', url: 'https://movex.com.eg/track-shipment/?track=MVX9' });
+  assert.deepEqual(fromEcwidOrder(remote[0]).tracking, { number: 'MVX9', url: 'https://movex.com.eg/track-shipment/?track=MVX9' });
 });
 
 // Review focus 4
@@ -42,7 +42,7 @@ test('phones match on the last ten digits, whatever the format', () => {
 test('the guest lookup returns status and tracking, and nothing personal', () => {
   const s = publicStatus({ externalOrderId: 'SDK-AAAAAA', fulfillmentStatus: 'SHIPPED', trackingNumber: 'MVX9',
     email: 'x@y.z', shippingPerson: { name: 'N', phone: '010', street: 'S' }, items: [{ name: 'fridge' }], total: 5 });
-  assert.deepEqual(s, { ref: 'SDK-AAAAAA', status: 'shipping', tracking: { number: 'MVX9', url: null } });
+  assert.deepEqual(s, { ref: 'SDK-AAAAAA', status: 'shipping', tracking: { number: 'MVX9', url: 'https://movex.com.eg/track-shipment/?track=MVX9' } });
 });
 
 test('the guest lookup route is rate-limited, needs both values, and answers only publicStatus', async () => {
@@ -72,4 +72,11 @@ test('a phone typed in Arabic-Indic or Persian digits matches the same number', 
   assert.equal(phoneMatches('٠١٠٢٧٨٩٠٥٦٥', '+201027890565'), true);
   assert.equal(phoneMatches('۰۱۰۲۷۸۹۰۵۶۵', '01027890565'), true);
   assert.equal(phoneMatches('٠١٠٢٧٨٩٠٥٦٦', '01027890565'), false);
+});
+
+test("a bare Movex link staff pasted is replaced by the shipment's own link", () => {
+  assert.deepEqual(trackingOf({ trackingNumber: 'MVX5', trackingUrl: 'https://movex.com.eg' }),
+    { number: 'MVX5', url: 'https://movex.com.eg/track-shipment/?track=MVX5' });
+  assert.deepEqual(trackingOf({ trackingNumber: 'MVX5', trackingUrl: 'https://example.com/t/MVX5' }),
+    { number: 'MVX5', url: 'https://example.com/t/MVX5' });
 });

@@ -309,6 +309,22 @@ export function createEcwidSync({ api, store, adFolders = {},
       loaded = order;
     } catch (e) { return park(String((e && e.message) || e)); }
 
+    /* Each line's Ecwid SKU (2026-12-18, Sadko feedback: sales staff need the
+       SKU on the order, as old-store orders had it). The order lines carry
+       only the product id — re-pricing rebuilds them from the catalogue — so
+       the SKU is taken from the mirror here, at push time, which covers guest
+       and account orders and queued retries alike. Best effort: a lookup
+       failure never fails the push. */
+    try {
+      if (payload && Array.isArray(payload.items) && typeof store.allProducts === 'function') {
+        const skuOf = new Map((await store.allProducts()).map(p => [String(p && p.id), String((p && p.sku) || '')]));
+        payload.items = payload.items.map(i => {
+          const sku = i.sku || skuOf.get(String(i.productId)) || '';
+          return sku ? { ...i, sku: String(sku) } : i;
+        });
+      }
+    } catch (e) { console.warn(`[ecwid] order push ${ref}: SKU lookup failed: ${(e && e.message) || e}`); }
+
     /* A GUEST has no account, so nothing else will ever create their customer
        record from the details they typed. Ecwid does create one off the order's
        email, but it would carry no phone and no address — and the phone is what

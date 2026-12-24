@@ -382,6 +382,9 @@ export async function openAccounts(file) {
       if (!u) return { error: 'no-user' };
       if (!Array.isArray(items) || !items.length) return { error: 'empty-cart' };
       if (items.length > 60) return { error: 'too-many-items' };
+      /* Optional second mobile (admin ticket #5), checked like the guest's. */
+      const phone2 = String((delivery && delivery.phone2) || '').trim().slice(0, 30);
+      if (phone2 && !validatePhone(phone2)) return { error: 'bad-phone2' };
 
       const clean = items.slice(0, 60).map(i => ({
         id: String(i.id || '').slice(0, 40),
@@ -399,6 +402,7 @@ export async function openAccounts(file) {
         delivery: {
           name: String((delivery && delivery.name) || u.name).slice(0, 80),
           phone: String((delivery && delivery.phone) || u.phone).slice(0, 30),
+          ...(phone2 ? { phone2 } : {}),
           governorate: String((delivery && delivery.governorate) || '').slice(0, 60),
           address: String((delivery && delivery.address) || u.address || '').slice(0, 300),
           floor: String((delivery && delivery.floor) || '').slice(0, 20),

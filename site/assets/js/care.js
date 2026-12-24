@@ -76,8 +76,8 @@
         links: [['اتصل على ' + TEL, 'Call ' + TEL, 'tel:' + TEL], ['أرسل بريداً إلكترونياً', 'Send an e-mail', 'mailto:' + MAIL]] },
 
       { id: 'follow', ar: 'متابعة شكوى', en: 'Following up a complaint',
-        aAr: 'لا يوجد نظام متابعة عبر الإنترنت على هذا الموقع، ولا يصح أن نوهمك بوجوده. وحين ترسل طلبك بالبريد الإلكترونى أو تتصل، اسأل عن رقم الطلب واحتفظ به، واحتفظ بنسخة من الرسالة التى أرسلتها، فهى أقوى ما لديك إن تأخرت المتابعة.',
-        aEn: 'There is no online tracking system on this site, and we are not going to pretend otherwise. When you e-mail or call, ask for a reference number and keep it, and keep a copy of the message you sent. That is the strongest record you can hold.',
+        aAr: 'الطلبات المرسلة من هذه الصفحة تحصل على رقم مرجعى (مثل MSG-4F2A9C)، فاذكره حين تتصل على 19140 للمتابعة. ولمتابعة طلب شراء استخدم صفحة الطلبات برقم الطلب SDK ورقم هاتفك.',
+        aEn: 'Requests sent from this page get a reference number (like MSG-4F2A9C). Quote it when you call 19140 to follow up. To follow a purchase, use the tracker on the Orders page with your SDK order number and phone.',
         links: [] },
 
       { id: 'contact', ar: 'تواصل مع صادكو', en: 'Contact SADKO',
@@ -200,8 +200,8 @@
               t('مثلاً: التكييف يعمل لكن التبريد ضعيف منذ أسبوع، وقد نظّفت الفلتر دون فرق.',
                 'e.g. the AC runs but cooling has been weak for a week; I cleaned the filter and it made no difference.') +
               '">' + esc(state.detail) + '</textarea>' +
-              '<span class="field__hint">' + t('تبقى هذه البيانات فى المتصفح إلى أن ترسلها بنفسك، فلا شىء يُخزَّن ولا يُرسَل دون أن تفعل ذلك أنت.',
-                'What you type stays in your browser until you send it yourself: nothing is stored or transmitted without you doing it.') + '</span></label>') +
+              '<span class="field__hint">' + t('لا يُرسَل شىء حتى تضغط «أرسل إلى صادكو» فى الخطوة التالية.',
+                'Nothing is sent until you press Send to SADKO on the next step.') + '</span></label>') +
 
           '<div class="row mt16"><button type="submit" class="btn btn--primary">' + t('جهّز نص الطلب', 'Prepare my request') + '</button>' +
             '<a class="btn btn--ghost" href="tel:' + TEL + '" dir="ltr">' + t('أو اتصل على ' + TEL, 'Or call ' + TEL) + '</a></div>' +
@@ -294,10 +294,10 @@
       const mailto = 'mailto:' + MAIL + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(text);
       const external = state.source === 'other';
       return '<section class="panel mt24" id="care-out" aria-labelledby="out-h" tabindex="-1">' +
-        '<h2 class="panel__h" id="out-h" style="font-size:1.25rem">' + t('طلبك جاهز، لكنه لم يُرسَل بعد', 'Your request is ready, but not sent yet') + '</h2>' +
+        '<h2 class="panel__h" id="out-h" style="font-size:1.25rem">' + (state.sentRef ? t('وصل طلبك إلى صادكو', 'Your request reached SADKO') : t('طلبك جاهز، راجعه ثم أرسله', 'Your request is ready: check it, then send it')) + '</h2>' +
         '<p class="note note--warn">' +
-          t('لا ترسل هذه الصفحة شيئاً إلى صادكو، ولا يُنشَأ هنا رقم شكوى. ولن يصل الطلب إلا حين ترسله بنفسك: إما بالضغط على «أرسله بالبريد»، أو بالاتصال على ' + TEL + ' وقراءة هذا النص.',
-            'This page does not send anything to SADKO, and no ticket number is created here. Your request only reaches us when you send it: press "Send by e-mail", or call ' + TEL + ' and read this text out.') + '</p>' +
+          (state.sentRef ? t('رقم طلبك المرجعى ' + state.sentRef + '، واذكره إن اتصلت على ' + TEL + '.', 'Your reference number is ' + state.sentRef + '. Quote it if you call ' + TEL + '.') : t('اضغط «أرسل إلى صادكو» ليصل طلبك مباشرة مع رقم مرجعى، أو اتصل على ' + TEL + '.',
+            'Press Send to SADKO and your request comes straight to us with a reference number, or call ' + TEL + '.')) + '</p>' +
         (external ? '<p class="note note--warn mt16">' +
           t('اخترت أنك اشتريت من متجر آخر. والضمان والاسترجاع والتركيب يقدمها ذلك البائع، فأرسل الطلب إليه أولاً، وقد تساعدك صادكو بنصيحة فنية أو بقطع غيار متوفرة لدينا، لكنها لا تغطى ضمان مشتريات من خارجها.',
             'You said you bought this from another shop. Warranty, returns and installation are provided by that seller, so send the request to them first. SADKO can still help with technical advice or parts we stock, but does not cover warranties on purchases made elsewhere.') + '</p>' : '') +
@@ -306,7 +306,8 @@
           '<span class="field__hint">' + t('هذا الصندوق للنسخ اليدوى أيضاً: اضغط داخله وحدّد وانسخ إن لم يعمل زر النسخ.',
             'This box is also there for manual copying: click inside, select all and copy if the copy button does not work.') + '</span></label>' +
         '<div class="row">' +
-          '<a class="btn btn--primary" href="' + esc(mailto) + '">' + t('أرسله بالبريد', 'Send by e-mail') + '</a>' +
+          (state.sentRef ? '' : '<button type="button" class="btn btn--primary" data-act="send"' + (state.sending ? ' disabled' : '') + '>' + t('أرسل إلى صادكو', 'Send to SADKO') + '</button>') +
+          '<a class="btn btn--ghost" href="' + esc(mailto) + '">' + t('أرسله بالبريد', 'Send by e-mail') + '</a>' +
           '<a class="btn btn--teal" href="tel:' + TEL + '" dir="ltr">' + t('اتصل على ' + TEL, 'Call ' + TEL) + '</a>' +
           '<button type="button" class="btn btn--ghost" data-act="copy">' + t('انسخ النص', 'Copy the text') + '</button>' +
           '<button type="button" class="btn btn--quiet" data-act="edit-req">' + t('عدّل الإجابات', 'Change my answers') + '</button>' +
@@ -316,6 +317,24 @@
           t('. وإن لم يفتح زر البريد برنامجاً لديك، فانسخ النص وأرسله من البريد الذى تستخدمه.',
             '. If the e-mail button does not open a mail app, copy the text and send it from whichever e-mail you use.') + '</p>' +
         '</section>';
+    }
+
+    /* fix7: send the request to the server, which answers with a reference */
+    function sendCare() {
+      if (state.sending || !state.out || state.sentRef) return;
+      const failed = t('لم يُرسَل الطلب. حاول مرة أخرى أو اتصل على ' + TEL + '.', 'The request was not sent. Try again or call ' + TEL + '.');
+      const stop = msg => { state.sending = false; state.copied = msg; render(); };
+      state.sending = true; state.copied = t('جارٍ الإرسال…', 'Sending…'); render();
+      fetch('/api/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind: 'care', name: state.name || '', phone: state.phone || '', subject: state.out.subject, body: state.out.text }) })
+        .then(r => r.json().then(j => ({ ok: r.ok, j: j || {} })))
+        .then(x => {
+          if (x.ok && x.j.ref) { state.sending = false; state.sentRef = x.j.ref; state.copied = ''; render(); return; }
+          if (x.j.error === 'need-contact') return stop(t('أضف رقم هاتفك فى النموذج حتى نرد عليك، ثم أرسل.', 'Add your phone number in the form so we can reply, then send.'));
+          if (x.j.error === 'too-many') return stop(t('طلبات كثيرة من هذا الاتصال. من فضلك اتصل على ' + TEL + '.', 'Too many requests from this connection. Please call ' + TEL + '.'));
+          stop(failed);
+        })
+        .catch(() => stop(failed));
     }
 
     /* ================= events ================= */
@@ -355,7 +374,7 @@
       e.preventDefault();
       collect(e.target);
       state.copied = '';
-      state.out = { text: buildText(), subject: buildSubject() };
+      state.sentRef = ''; state.out = { text: buildText(), subject: buildSubject() };
       render();
       const out = root.querySelector('#care-out');
       if (out) { out.scrollIntoView({ behavior: 'smooth', block: 'start' }); out.focus(); }
@@ -364,6 +383,7 @@
     root.addEventListener('click', e => {
       const b = e.target.closest('[data-act]');
       if (!b) return;
+      if (b.getAttribute('data-act') === 'send') { sendCare(); return; }
       if (b.getAttribute('data-act') === 'edit-req') {
         state.out = null; state.copied = ''; render();
         const f = root.querySelector('#care-form');

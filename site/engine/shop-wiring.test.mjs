@@ -319,7 +319,7 @@ test('the hub interleaves ad slots between the rails', () => {
   const hub = functionBody(src, 'renderHub');
   const rails = [];
   for (let i = hub.indexOf('collectionRail('); i !== -1; i = hub.indexOf('collectionRail(', i + 1)) rails.push(i);
-  assert.equal(rails.length, 3, 'expected three curated rails, found ' + rails.length);
+  assert.equal(rails.length, 4, 'expected four curated rails (offers, new arrivals, picks, best sellers), found ' + rails.length);
   const deals = [];
   for (let i = hub.indexOf('deal('); i !== -1; i = hub.indexOf('deal(', i + 1)) deals.push(i);
   // One interleaved ad: the wide strip. The square tiles after the picks were removed.

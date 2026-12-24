@@ -266,12 +266,18 @@
               lbl('name', t('الاسم', 'Name'), (u && u.name) || '') +
               lbl('phone', t('الهاتف المحمول', 'Mobile'), (u && u.phone) || '') +
             '</div>' +
+            /* Optional second mobile (admin ticket #5). Staff ring it when the
+               first does not answer; it reaches Ecwid in the order notes. */
+            '<label class="field"><span class="field__l">' + t('هاتف محمول آخر (اختيارى)', 'Second mobile (optional)') + '</span>' +
+              '<input class="input" name="phone2" type="tel" inputmode="tel" maxlength="30">' +
+              '<span class="field__h">' + t('إن وُجد، نتصل عليه إذا لم نتمكن من الوصول إليك على الرقم الأول.',
+                'If you have one, we call it when we cannot reach you on the first number.') + '</span></label>' +
             /* A guest has no account to take an email from, and Ecwid files
                the order — and the customer record staff search — under it. */
             (guest ? '<label class="field"><span class="field__l">' + t('البريد الإلكترونى', 'Email') +
                 '</span><input class="input" type="email" name="email" required autocomplete="email" dir="ltr">' +
-                '<span class="field__h">' + t('عليه نسجّل الطلب ونرسل تأكيده.',
-                  'The order is filed under this, and the confirmation goes to it.') + '</span></label>' : '') +
+                '<span class="field__h">' + t('يُرسَل عليه رقم الطلب وتأكيده.',
+                  'The order number and its confirmation are sent to this address.') + '</span></label>' : '') +
             '<label class="field"><span class="field__l">' + t('المحافظة', 'Governorate') + '</span>' +
               /* All governorates, from the server (engine/shipping-regions.mjs).
                  A saved value no longer in the list — the old «أخرى» — leaves
@@ -305,8 +311,8 @@
 
             '<div id="coErr"></div>' +
             '<button class="btn btn--primary btn--block mt16" type="submit">' + t('أكّد الطلب', 'Place the order') + '</button>' +
-            '<p class="muted small mt8">' + t('بتأكيد الطلب تسجّله لدينا، وستتصل بك خدمة العملاء على 19140 لتأكيد المواعيد وأى رسوم لا تظهر فى ملخص الطلب، مثل التركيب، قبل أى تنفيذ.',
-              'Placing the order records it with us; customer care will call you on 19140 to confirm timing and any charge not shown in the order summary, such as installation, before anything is fulfilled.') + '</p>' +
+            '<p class="muted small mt8">' + t('فريق خدمة العملاء هيتصل بيك لتأكيد الطلب وميعاد التسليم.',
+              'Our customer care team will call you to confirm the order and the delivery date.') + '</p>' +
           '</form></div></div>' +
         '<div id="coSummary">' + summary(items, true) + '</div></div>';
     }
@@ -344,9 +350,15 @@
       }
     }
 
+    /* The anonymous visitor id tags.js keeps, so the order is credited to the
+       visit (and source) it came from. No personal data. */
+    const visitorId = () => { try { return localStorage.getItem('sadko-vid') || undefined; } catch (e) { return undefined; } };
+    const emit = (name, d) => { if (window.skEmit) window.skEmit(name, d); };
+
     function wire(user, items) {
       const f = root.querySelector('#coForm');
       if (!f) return;
+      emit('begin_checkout', { items: items.map(i => ({ id: i.id, title: i.title, price: i.price, qty: i.qty })) });
 
       /* Re-quote whenever the governorate changes, and redraw only the summary
          so nothing the customer typed is lost. */
@@ -395,18 +407,19 @@
           ? await Au.placeOrder({
               items: lines,
               payment: fd.get('payment') || 'cod',
-              delivery: { name: fd.get('name'), phone: fd.get('phone'), governorate: fd.get('governorate'),
+              delivery: { name: fd.get('name'), phone: fd.get('phone'), phone2: fd.get('phone2'), governorate: fd.get('governorate'),
                           address: fd.get('address'), floor: fd.get('floor'), hasLift: fd.get('hasLift') === 'yes' },
               note: fd.get('note'),
               quotedFee: QUOTE && QUOTE.quotable ? QUOTE.fee : null,
               quotedSubtotal: QUOTE_SUB,
               coupon: couponOn() ? CODE : undefined,
               quotedDiscount: discount(),
+              vid: visitorId(),
             })
           : await placeGuestOrder({
               items: lines,
               payment: fd.get('payment') || 'cod',
-              name: fd.get('name'), email: fd.get('email'), phone: fd.get('phone'),
+              name: fd.get('name'), email: fd.get('email'), phone: fd.get('phone'), phone2: fd.get('phone2'),
               governorate: fd.get('governorate'), address: fd.get('address'),
               floor: fd.get('floor'), hasLift: fd.get('hasLift') === 'yes',
               note: fd.get('note'),
@@ -414,6 +427,7 @@
               quotedSubtotal: QUOTE_SUB,
               coupon: couponOn() ? CODE : undefined,
               quotedDiscount: discount(),
+              vid: visitorId(),
             });
         btn.disabled = false; btn.textContent = t('أكّد الطلب', 'Place the order');
         /* Ecwid's answer on the coupon changed since it was applied (paused,
@@ -446,6 +460,10 @@
         // Keep the address for next time — only meaningful for an account.
         if (user) Au.saveProfile({ address: fd.get('address'),
                          profile: { governorate: fd.get('governorate'), floor: fd.get('floor'), hasLift: fd.get('hasLift') === 'yes' } });
+        const tot = r.order.totals || {};
+        emit('purchase', { ref: r.order.ref, items: lines,
+          value: lines.reduce((n, i) => n + (+i.price || 0) * (+i.qty || 1), 0) - (+tot.discount || 0),
+          shipping: tot.deliveryFee, coupon: tot.coupon && tot.coupon.code });
         window.skCart.clear();
         done(r.order, user);
       });

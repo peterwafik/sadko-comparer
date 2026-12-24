@@ -53,6 +53,12 @@ export function validateGuestOrder(input) {
   const phone = s(b.phone, 30);
   if (!phone || !validatePhone(phone)) return { ok: false, error: 'bad-phone' };
 
+  /* A second mobile, optional (admin ticket #5): staff ring it when the
+     first one does not answer. Empty is fine; a wrong one is refused rather
+     than dropped, so the customer never believes we hold a number we do not. */
+  const phone2 = s(b.phone2, 30);
+  if (phone2 && !validatePhone(phone2)) return { ok: false, error: 'bad-phone2' };
+
   const governorate = s(b.governorate, 60);
   if (!governorate) return { ok: false, error: 'bad-governorate' };
 
@@ -99,6 +105,7 @@ export function validateGuestOrder(input) {
       delivery: {
         name,
         phone,
+        ...(phone2 ? { phone2 } : {}),
         governorate,
         address,
         floor: s(b.floor, 20),

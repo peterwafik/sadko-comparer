@@ -673,3 +673,11 @@ test('a quoted order names installation only as still to confirm, and itemises d
   assert.match(c, /1320/);
   assert.match(c, /منتجات كبيرة جدا/);
 });
+
+test('an optional second mobile reaches staff in the order notes (admin ticket #5)', () => {
+  const two = toEcwidOrder(ORDER({ delivery: { ...ORDER().delivery, phone2: '01122334455' } }), USER, METHODS);
+  assert.match(two.orderComments, /رقم هاتف إضافى: 01122334455/);
+  assert.equal(two.shippingPerson.phone, '+201000000000', 'the first number stays the delivery phone');
+  const one = toEcwidOrder(ORDER(), USER, METHODS);
+  assert.doesNotMatch(one.orderComments, /رقم هاتف إضافى/, 'no empty line when there is no second number');
+});

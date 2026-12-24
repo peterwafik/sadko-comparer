@@ -172,6 +172,14 @@
     var v = o && String(EN ? (o.en || '') : (o.ar || '')).trim();
     return v || t(ar, en);
   }
+  // A rail's page title: the admin's renamed title if any, else the feed's.
+  function railTitleOf(key) {
+    var col = (CACHE && CACHE.collections && CACHE.collections[key]) || {};
+    var dflt = { offers: ['عروض صادكو', 'SADKO offers'], newArrivals: ['توفّر حديثاً', 'New arrivals'],
+      featured: ['مختارات صادكو', "SADKO's picks"], bestSellers: ['الأكثر مبيعاً', 'Best sellers'] }[key] || ['', ''];
+    var ar = col.titleAr ? col.titleAr : dflt[0], en = col.titleEn ? col.titleEn : dflt[1];
+    return sectionTitle(key, ar, en);
+  }
   function railLimit(key) {
     var n = layout() && layout().limits && Number(layout().limits[key]);
     return n > 0 ? n : 8;
@@ -193,9 +201,9 @@
     products.forEach(function (p) { byId[String(p.id)] = p; });
     var items = col.ids.map(function (id) { return byId[String(id)]; })
       .filter(Boolean).slice(0, railLimit(key));
-    // No "see all": these are curated lists, not a browsable facet, so there is no
-    // URL that would show the rest. rail() omits the link when the href is empty.
-    return U.rail(sectionTitle(key, col.titleAr, col.titleEn), items, '', RAIL_LABELS);
+    // "See all" opens the rail's own listing page (shop.html?rail=<key>): every
+    // product in it, with the same filters, sorting and paging as a category.
+    return U.rail(sectionTitle(key, col.titleAr, col.titleEn), items, P('shop.html') + '?rail=' + key, RAIL_LABELS);
   }
 
   // Which categories a promo belongs to. Explicit `cats` in promos.json wins;
@@ -300,7 +308,7 @@
   // Today's running order, and the order a missing or broken layout falls back
   // to: brand, offers, an ad, category, picks, best sellers. The one ad sits
   // between two rails. (The square ad tiles after the picks were removed.)
-  var HUB_SECTIONS = ['brands', 'offers', 'adWide', 'categories', 'featured', 'bestSellers'];
+  var HUB_SECTIONS = ['brands', 'offers', 'newArrivals', 'adWide', 'categories', 'featured', 'bestSellers'];
 
   // ---- section jump bar (hub only) --------------------------------------
   // One link per titled section, in page order. A plain #anchor so it still
@@ -482,6 +490,7 @@
           '<div class="btiles">' + brands.map(U.brandTile).join('') + '</div>' : '';
       },
       offers: function () { return collectionRail(products, 'offers'); },
+      newArrivals: function () { return collectionRail(products, 'newArrivals'); },
       adWide: function () { return deal(1, 'solo'); },
       categories: function () {
         return cats.length ? '<h2 class="shop-h2">' + U.esc(sectionTitle('categories', 'تسوّق حسب الفئة', 'Shop by category')) + '</h2>' +
@@ -498,6 +507,7 @@
     var JUMP_TITLES = {
       brands: function () { return sectionTitle('brands', 'تسوّق حسب الماركة', 'Shop by brand'); },
       offers: function () { return sectionTitle('offers', col('offers').titleAr, col('offers').titleEn); },
+      newArrivals: function () { return sectionTitle('newArrivals', col('newArrivals').titleAr, col('newArrivals').titleEn); },
       categories: function () { return sectionTitle('categories', 'تسوّق حسب الفئة', 'Shop by category'); },
       featured: function () { return sectionTitle('featured', col('featured').titleAr, col('featured').titleEn); },
       bestSellers: function () { return sectionTitle('bestSellers', col('bestSellers').titleAr, col('bestSellers').titleEn); }
@@ -592,13 +602,25 @@
   // category or no taxonomy, and the filter then compares the id directly.
   function withFamily(state) {
     state.catSet = state.cat ? C.catFamily(state.cat, CACHE.cats || []) : null;
+    return railScope(state);
+  }
+
+  // A rail page lists that rail's products only, in the rail's own order.
+  // A rail that failed to load or has nothing in it lists nothing.
+  function railScope(state) {
+    state.railIds = null; state.railOrder = null;
+    if (state.rail) {
+      var ids = (CACHE.collections && CACHE.collections[state.rail] && CACHE.collections[state.rail].ids) || [];
+      state.railIds = {}; state.railOrder = {};
+      ids.forEach(function (id, i) { state.railIds[String(id)] = true; state.railOrder[String(id)] = i; });
+    }
     return state;
   }
 
   function renderBrowse(root, state, products) {
     var fixed = root.getAttribute('data-cat');
     var matched = C.filter(products, state, specOf, TR);
-    var sorted = C.sortList(matched, state.sort, { bestIds: bestIds() });
+    var sorted = C.sortList(matched, state.sort, { bestIds: bestIds(), order: state.railOrder });
     var pg = C.paginate(sorted, state.page, 24);
 
     // Facet counts are computed against everything EXCEPT the facet being shown,
@@ -613,7 +635,7 @@
 
     var data = {
       cats: C.liveCategories(forCats).map(function (c) {
-        return { id: c.id, count: c.count, name: catNameOf(root, c.id), href: P('shop.html?cat=') + c.id };
+        return { id: c.id, count: c.count, name: catNameOf(root, c.id), href: P('shop.html') + C.stateToSearch({ rail: state.rail, cat: c.id }) };
       }),
       brands: C.brandsOf(forBrands, specOf).map(function (b) {
         return { key: b.key, count: b.count, name: t(b.ar, b.en) };
@@ -622,6 +644,8 @@
     };
 
     var title = state.cat ? catNameOf(root, state.cat) : (state.q ? t('نتائج البحث', 'Search results') : t('كل المنتجات', 'All products'));
+    var railTitle = state.rail ? railTitleOf(state.rail) : '';
+    if (railTitle) title = state.cat ? railTitle + ' · ' + catNameOf(root, state.cat) : railTitle;
 
     var facetsHtml = U.facets(state, data, { cats: t('الفئة', 'Category'), brands: t('الماركة', 'Brand'),
                                               price: t('السعر', 'Price'), clear: t('امسح الفلاتر', 'Clear filters') });
@@ -649,7 +673,7 @@
        is a section that is still being stocked: show the "coming soon" page
        rather than an empty grid. A search or filter that matches nothing
        stays here, with its own message, so it can be changed. */
-    if (!pg.total && products && products.length && state.cat && !state.q && !(state.brands && state.brands.length) &&
+    if (!pg.total && products && products.length && state.cat && !state.rail && !state.q && !(state.brands && state.brands.length) &&
         state.min == null && state.max == null) {
       location.replace(P('soon.html') + '?cat=' + encodeURIComponent(state.cat) +
         (title ? '&name=' + encodeURIComponent(title) : ''));
@@ -1035,7 +1059,7 @@
         brands: fd.getAll('brand'),
         min: fd.get('min') ? parseInt(fd.get('min'), 10) : null,
         max: fd.get('max') ? parseInt(fd.get('max'), 10) : null,
-        sort: state.sort, page: 1, all: state.all
+        sort: state.sort, page: 1, all: state.all, rail: state.rail
       });
     }
 
@@ -1056,7 +1080,8 @@
       // other, it is rendered inside the same results toolbar, and leaving it
       // set would make the button visibly not clear the thing most likely to
       // be narrowing the results.
-      go({ cat: '', q: '', brands: [], min: null, max: null, sort: 'default', page: 1, all: !fixed });
+      // On a rail page "clear" clears the filters, not the rail itself.
+      go({ cat: '', q: '', brands: [], min: null, max: null, sort: 'default', page: 1, all: !fixed && !state.rail, rail: state.rail });
     });
     var sortSel = root.querySelector('#sortSel');
     if (sortSel) sortSel.addEventListener('change', function () {

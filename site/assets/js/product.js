@@ -109,6 +109,10 @@
       const dispTitle = (!!(window.skLang && window.skLang.get() === 'en') && window.skCatalogI18n && window.skCatalogI18n.translateTitle)
         ? window.skCatalogI18n.translateTitle(rawTitle) : rawTitle;
       document.title = dispTitle.slice(0, 70) + ' | ' + t('صادكو جروب', 'SADKO Group');
+      if (window.skEmit && render.seen !== p.id) {           // once per product, not per redraw
+        render.seen = p.id;
+        window.skEmit('view_item', { id: p.id, title: rawTitle, price: p.price, category: A.catName(p.categoryId), brand: (s && s.brand && (s.brand.en || s.brand.ar)) || p.brand });
+      }
       root.innerHTML =
         U.breadcrumb([
           { label: t('الرئيسية', 'Home'), href: A.P('index.html') },

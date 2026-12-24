@@ -73,8 +73,8 @@
   <p class="empty" id="empty" hidden>لا طلبات محفوظة بعد. املأ <a href="cart" data-i18n="yourcart">سلتك</a> من <a href="shop" data-i18n="theshop">المتجر</a> واضغط «احفظ الطلب».</p>
 
   <div class="track">
-    <a href="tel:19140"><b data-i18n="h-confirm">📞 أكّد طلبك</b><span data-i18n="p-confirm">تُؤكَّد الطلبات المحفوظة هنا بمكالمة واحدة على الخط الساخن 19140، مع ذكر رقم الطلب.</span></a>
-    <a href="https://movex.com.eg" target="_blank" rel="noopener"><b data-i18n="h-track">🚚 تتبع شحنتك</b><span data-i18n="p-track">تُسلَّم الشحنات المؤكدة إلى شركة موڤكس، ويمكنك تتبعها برقم شحنتك على movex.com.eg</span></a>
+    <a href="tel:19140"><b data-i18n="h-confirm">📞 أكّد طلبك</b><span data-i18n="p-confirm">لتأكيد طلبك بعد تسجيله، سيصلك بريد إلكترونى على بريدك المسجَّل برقم الطلب وبياناته، وقسم خدمة العملاء هيتواصل معاك بعدها.</span></a>
+    <a href="https://movex.com.eg/track-shipment/" target="_blank" rel="noopener"><b data-i18n="h-track">🚚 تتبع شحنتك</b><span data-i18n="p-track">تُسلَّم الشحنات المؤكدة إلى شركة موڤكس، ويمكنك تتبعها برقم شحنتك على movex.com.eg/track-shipment</span></a>
     <a href="mailto:csupport@sadko-group.com"><b data-i18n="h-care">✉️ خدمة العملاء</b><span data-i18n="p-care">لأى استفسار عن طلب أو ضمان أو صيانة: csupport@sadko-group.com</span></a>
   </div>
 
@@ -94,12 +94,12 @@
   <div class="foot__inner">
     <img src="assets/img/sadko-logo-256.webp?v=2" alt="صادكو جروب" class="foot__logo">
     <p>الخط الساخن <a href="tel:19140" dir="ltr">19140</a> · <a href="mailto:csupport@sadko-group.com" dir="ltr">csupport@sadko-group.com</a></p>
-    <p class="foot__copy">© صادكو جروب 2026، نسخة معاد تصميمها (Rebrand Preview)</p>
+    <p class="foot__copy">© صادكو جروب 2026</p>
   </div>
 </footer>
 
-<script src="assets/js/nav.js?v=g58" defer></script>
-<script src="assets/js/catalog-i18n.js?v=g3" defer></script>
+<script src="assets/js/nav.js?v=t1224b" defer></script>
+<script src="assets/js/catalog-i18n.js?v=r1217d" defer></script>
 <script defer>
 document.addEventListener('DOMContentLoaded', () => {
   const T = {
@@ -109,9 +109,9 @@ document.addEventListener('DOMContentLoaded', () => {
     "yourcart": "your cart",
     "theshop": "the shop",
     "h-confirm": "📞 Confirm your order",
-    "p-confirm": "Orders saved here are confirmed with a single call to the hotline 19140. Quote the order number.",
+    "p-confirm": "Once your order is placed, you will get an e-mail at your registered address with the order number and details, and customer care will then contact you to confirm it.",
     "h-track": "🚚 Track your shipment",
-    "p-track": "Confirmed shipments are handed to Movex. You can track them with your shipment number at movex.com.eg",
+    "p-track": "Confirmed shipments are handed to Movex. You can track them with your shipment number at movex.com.eg/track-shipment",
     "h-care": "✉️ Customer care",
     "p-care": "For any question about an order, warranty or repair: csupport@sadko-group.com"
   };
@@ -169,7 +169,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const st = TF_STATUS[d.status] || [d.status, d.status];
       out.innerHTML = '<span class="ltr">' + esc(d.ref) + '</span>: ' + esc(t(st[0], st[1])) +
         (d.tracking ? '<br>' + t('رقم الشحنة: ', 'Shipment number: ') + '<b class="ltr">' + esc(d.tracking.number) + '</b>' + t('، ', ', ') +
-          '<a target="_blank" rel="noopener" href="' + esc(d.tracking.url || 'https://movex.com.eg') + '">' + t('تتبع مع موڤكس', 'Track on Movex') + '</a>'
+          '<a target="_blank" rel="noopener" href="' + esc(d.tracking.url || ('https://movex.com.eg/track-shipment/?track=' + encodeURIComponent(d.tracking.number))) + '">' + t('تتبع مع موڤكس', 'Track on Movex') + '</a>'
           : '<br>' + t('لم يُسلَّم للشحن بعد.', 'Not handed to the courier yet.'));
     } catch (err) { out.textContent = t('تعذّر البحث الآن', 'Could not look it up right now'); }
   });

@@ -183,3 +183,13 @@ test('a guest order with no delivery block does not throw', () => {
   assert.equal(c.email, 'a@b.co');
   assert.equal(c.name, '');
 });
+
+test('the second mobile is optional, but a wrong one is refused (admin ticket #5)', () => {
+  const none = validateGuestOrder(GOOD);
+  assert.equal(none.ok, true);
+  assert.equal('phone2' in none.order.delivery, false);
+  const two = validateGuestOrder({ ...GOOD, phone2: ' 01122334455 ' });
+  assert.equal(two.ok, true);
+  assert.equal(two.order.delivery.phone2, '01122334455');
+  assert.equal(validateGuestOrder({ ...GOOD, phone2: '12345' }).error, 'bad-phone2');
+});

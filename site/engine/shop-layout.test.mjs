@@ -5,9 +5,9 @@ import { SECTION_KEYS, defaultLayout, cleanLayout, pinOrder, publicLayout } from
 
 test('the default layout is today\'s shop page, in today\'s order', () => {
   const d = defaultLayout();
-  assert.deepEqual(d.sections.map(s => s.key), ['brands', 'offers', 'adWide', 'categories', 'featured', 'bestSellers']);
+  assert.deepEqual(d.sections.map(s => s.key), ['brands', 'offers', 'newArrivals', 'adWide', 'categories', 'featured', 'bestSellers']);
   assert.ok(d.sections.every(s => s.on));
-  assert.deepEqual(d.limits, { offers: 8, featured: 8, bestSellers: 8 });
+  assert.deepEqual(d.limits, { offers: 8, newArrivals: 8, featured: 8, bestSellers: 8 });
   assert.equal(d.brands.mode, 'auto');
   assert.equal(d.brands.max, 12);
   assert.equal(d.categories.mode, 'auto');
@@ -30,7 +30,7 @@ test('titles only for titled sections, trimmed and bounded', () => {
 
 test('limits are whole numbers from 1 to 24', () => {
   const l = cleanLayout({ limits: { offers: 3, featured: 0, bestSellers: 99 } });
-  assert.deepEqual(l.limits, { offers: 3, featured: 1, bestSellers: 24 });
+  assert.deepEqual(l.limits, { offers: 3, newArrivals: 8, featured: 1, bestSellers: 24 });
 });
 
 test('brands: mode, count, a unique picked list, and logos that can only be site images', () => {
@@ -104,4 +104,20 @@ test('a saved layout that still names the removed square ad tiles is cleaned of 
   const L = cleanLayout({ sections: [{ key: 'brands', on: true }, { key: 'adGrid', on: true }, { key: 'offers', on: true }] });
   assert.ok(!L.sections.some(s => s.key === 'adGrid'), 'adGrid survived cleaning');
   assert.ok(!SECTION_KEYS.includes('adGrid'));
+});
+
+test('a section added after a layout was saved lands at its default place, not at the bottom', () => {
+  const saved = ['brands', 'offers', 'adWide', 'categories', 'featured', 'bestSellers'].map(key => ({ key, on: true }));
+  const l = cleanLayout({ sections: saved });
+  assert.deepEqual(l.sections.map(s => s.key), ['brands', 'offers', 'newArrivals', 'adWide', 'categories', 'featured', 'bestSellers']);
+  const moved = cleanLayout({ sections: [{ key: 'bestSellers', on: true }, { key: 'offers', on: false }] });
+  const keys = moved.sections.map(s => s.key);
+  assert.equal(keys.indexOf('newArrivals'), keys.indexOf('offers') + 1, 'follows offers wherever the admin moved it');
+  assert.equal(keys[0], 'brands', 'a missing first section goes back to the top');
+});
+
+test('the new-arrivals rail can be renamed and sized like the other rails', () => {
+  const l = cleanLayout({ titles: { newArrivals: { ar: 'جديدنا', en: 'Just in' } }, limits: { newArrivals: 4 } });
+  assert.deepEqual(l.titles.newArrivals, { ar: 'جديدنا', en: 'Just in' });
+  assert.equal(l.limits.newArrivals, 4);
 });

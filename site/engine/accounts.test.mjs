@@ -611,3 +611,15 @@ test('getUserByEmail finds an account and strips the credential too', async () =
     assert.equal(await db.getUserByEmail(''), null);
   } finally { cleanup(); }
 });
+
+test('an account order keeps an optional second mobile and refuses a wrong one (admin ticket #5)', async () => {
+  const { db, cleanup } = await fresh();
+  const u = (await db.register(GOOD)).user;
+  const items = [{ id: '1', title: 'x', price: 100, qty: 1 }];
+  const two = await db.createOrder(u.id, { items, delivery: { phone: '01012345678', phone2: '01122334455' } });
+  assert.equal(two.order.delivery.phone2, '01122334455');
+  const none = await db.createOrder(u.id, { items, delivery: { phone: '01012345678' } });
+  assert.equal('phone2' in none.order.delivery, false);
+  assert.equal((await db.createOrder(u.id, { items, delivery: { phone2: '999' } })).error, 'bad-phone2');
+  cleanup();
+});

@@ -50,7 +50,7 @@
     var v = Number(n);
     if (!isFinite(v)) return '';
     var loc = isEN() ? 'en-EG' : 'ar-EG';
-    if (!FMT[loc]) { try { FMT[loc] = new Intl.NumberFormat(loc); } catch (e) { return v.toLocaleString(loc); } }
+    if (!FMT[loc]) { try { FMT[loc] = new Intl.NumberFormat(loc, { maximumFractionDigits: 0 }); } catch (e) { return v.toLocaleString(loc, { maximumFractionDigits: 0 }); } }
     return FMT[loc].format(v);
   }
 

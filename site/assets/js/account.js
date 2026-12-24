@@ -538,7 +538,7 @@
                parcel goes by Movex, so the link is Movex's unless staff gave
                a direct one (engine/ecwid-customers.mjs trackingOf). */
             (o.tracking ? '<br><small class="ltr">' + esc(o.tracking.number) + '</small> <a class="small" target="_blank" rel="noopener" href="' +
-              esc(o.tracking.url || 'https://movex.com.eg') + '">' + t('تتبع مع موڤكس', 'Track on Movex') + '</a>' : '') +
+              esc(o.tracking.url || ('https://movex.com.eg/track-shipment/?track=' + encodeURIComponent(o.tracking.number))) + '">' + t('تتبع مع موڤكس', 'Track on Movex') + '</a>' : '') +
           '</td></tr>').join('') +
         '</tbody></table></div>' +
         (anyEcwid ? '<p class="muted small mt8">' + t(

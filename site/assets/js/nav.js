@@ -74,8 +74,8 @@
   window.skLegalHtml = () => window.skLegalParts()
     .map(s => '<span class="foot__line">' + esc(s) + '</span>').join('');
   window.skFootTag = () => (LANG !== 'en'
-    ? 'مجموعة صادكو، منذ 1986، والموزّع الوحيد لكريازى.'
-    : 'SADKO Group, since 1986, sole distributor of Kiriazi.');
+    ? 'مجموعة صادكو، منذ 1986.'
+    : 'SADKO Group, since 1986.');
   window.skSocial = () => '<div class="foot__social">' + SOCIAL.map(s =>
     '<a href="' + s[1] + '" target="_blank" rel="noopener" aria-label="' + s[0] + '" title="' + s[0] + '">' + s[2] + '</a>').join('') + '</div>';
 
@@ -159,10 +159,22 @@
     { id: '38022381', name: 'تليفزيونات' },
     { id: '50318054', name: 'مبردات هواء ومراوح' },
     { id: '102858075', name: 'مبردات مياه' },
-    { id: '167433056', name: 'حرف يدوية ومنتجات عضوية' },
+    
     { id: '173607281', name: 'عروض صادكو' },
     { id: '195273251', name: 'الأكثر مبيعاً' },
   ];
+
+  /* ================= measurement =================
+     assets/js/tags.js (cookie consent, GA4, Clarity, visit sources) loads on
+     every page that loads nav.js. Pages hand it shop events through a queue,
+     so an event fired before it loads is not lost. */
+  function skEmit(name, detail) { try { (window.skEvQ = window.skEvQ || []).push([name, detail]); } catch (e) {} }
+  window.skEmit = skEmit;
+  if (!document.querySelector('script[data-sk-tags]')) {
+    const tagJs = document.createElement('script');
+    tagJs.src = '/assets/js/tags.js?v=t4'; tagJs.async = true; tagJs.setAttribute('data-sk-tags', '');
+    (document.head || document.documentElement).appendChild(tagJs);
+  }
 
   /* ================= cart ================= */
   const CART_KEY = 'sadko-cart-v1';
@@ -196,11 +208,13 @@
         if (hit) hit.qty = Math.min(hit.qty, cap);
         else if (cap > 0) items.push({ id: p.id, title: p.title, price: p.price, image: p.image, url: p.url, qty: cap, max });
         writeCart(items);
+        if (cap > 0) skEmit('add_to_cart', { product: p, qty: qty || 1 });
         return 'max';
       }
       if (hit) hit.qty = want;
       else items.push({ id: p.id, title: p.title, price: p.price, image: p.image, url: p.url, qty: want, max });
       writeCart(items);
+      skEmit('add_to_cart', { product: p, qty: qty || 1 });
     },
     setQty(id, qty) {
       let items = readCart();
@@ -851,9 +865,9 @@
     const foot = document.querySelector('.foot__inner');
     if (foot) foot.innerHTML = foot.innerHTML
       .replace('الخط الساخن', 'Hotline')
-      .replace(/© صادكو جروب 2026[^ن]*نسخة معاد تصميمها \(Rebrand Preview\)/, '© SADKO Group 2026, Rebrand Preview')
-      .replace('توصيل مجانى داخل القاهرة والجيزة والإسكندرية · الدفع عند الاستلام أو بالبطاقة',
-        'Free delivery in Cairo, Giza & Alexandria · Cash on delivery or card');
+      .replace('© صادكو جروب 2026', '© SADKO Group 2026')
+      .replace('توصيل القاهرة والجيزة والإسكندرية من 250 وبحد أقصى 350 جنيه · الدفع عند الاستلام أو بالبطاقة',
+        'Cairo, Giza & Alexandria delivery from EGP 250, max EGP 350 · Cash on delivery or card');
   }
 
   /* ---- shared company footer on EVERY page ----
@@ -1201,7 +1215,7 @@
     /* The small print: three centred lines (notice, help line, copyright). */
     .foot .foot__legal{text-align:center;}
     .foot .foot__line{display:block;}
-    /* "SADKO Group, since 1986, sole distributor of Kiriazi." stays on one line
+    /* "SADKO Group, since 1986." stays on one line
        on every screen: it never wraps, the contact column grows to fit it on
        wide screens, spans the full row on phones, and the type eases down on
        the narrowest phones so it still fits. */
@@ -1350,4 +1364,20 @@
   /* No bottom bar on the shop pages (owner, 2026-11-17: "distracting"). The
      Home/Shop bar (modebar.js) lives only on the home page now (guide.js);
      from the shop, "Home" in the top strap goes back to the house. */
+})();
+
+/* SADKO: fixed header vs page content on product/shop pages. Measures the real
+   header height (phones can be taller than the 86px fallback) and, if the
+   breadcrumb still sits under the header, adds the missing space. */
+;(function () {
+  function fit() {
+    var h = document.querySelector('.sk-nav--solid'); if (!h) return;
+    var hh = h.offsetHeight; document.documentElement.style.setProperty('--sk-nav-h', hh + 'px');
+    var c = document.querySelector('.scrumb'); if (!c) return;
+    var gap = c.getBoundingClientRect().top + window.scrollY - hh - 12;
+    if (gap < 0) { var mn = c.closest('main') || document.querySelector('main');
+      if (mn) mn.style.paddingTop = (parseFloat(getComputedStyle(mn).paddingTop) - gap) + 'px'; }
+  }
+  var n = 0, t = setInterval(function () { fit(); if (++n > 20) clearInterval(t); }, 500);
+  window.addEventListener('resize', fit); window.addEventListener('load', fit);
 })();

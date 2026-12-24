@@ -224,15 +224,26 @@ export function customerNeedsUpdate(remote, desired, pushed = null) {
    Ecwid answers with trackingNumber and, when no carrier is set, an
    AUTO-generated https://track.aftership.com/<number> link — generic, and not
    Movex's — which is dropped so the site links to Movex instead. A URL staff
-   typed themselves is kept. */
+   typed themselves is kept.
+
+   2026-12-18 (Sadko feedback: "the tracking link doesn't change"): the
+   fallback used to be null, so every page linked the same Movex HOME page
+   whatever the shipment. Movex's tracking form is a plain GET —
+   /track-shipment/?track=<AWB> renders that shipment's result — so the
+   fallback is now a per-shipment link. A Movex URL that does not carry the
+   number (the bare home or tracking page) is replaced the same way. */
+export const movexTrackUrl = n =>
+  String(n || '').trim() ? 'https://movex.com.eg/track-shipment/?track=' + encodeURIComponent(String(n).trim()) : 'https://movex.com.eg/track-shipment/';
 export function trackingOf(remote) {
   if (!remote) return null;
   const sh = Array.isArray(remote.shipments) ? remote.shipments.find(s => s && s.trackingNumber) : null;
   const number = String(remote.trackingNumber || (sh && sh.trackingNumber) || '').trim();
   if (!number) return null;
+  const n = number.slice(0, 80);
   const url = String(remote.trackingUrl || (sh && sh.trackingUrl) || '').trim();
-  const usable = /^https:\/\//.test(url) && !/^https:\/\/track\.aftership\.com\//i.test(url);
-  return { number: number.slice(0, 80), url: usable ? url.slice(0, 300) : null };
+  const generic = /^https?:\/\/(www\.)?movex\.com\.eg(\/(ar\/)?(track-shipment|track-your-shipment)?\/?)?$/i.test(url);
+  const usable = /^https:\/\//.test(url) && !/^https:\/\/track\.aftership\.com\//i.test(url) && !generic;
+  return { number: n, url: usable ? url.slice(0, 300) : movexTrackUrl(n) };
 }
 
 export function fromEcwidOrder(remote) {

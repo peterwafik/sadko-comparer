@@ -179,7 +179,7 @@
         '<li><a href="mailto:csupport@sadko-group.com" dir="ltr">csupport@sadko-group.com</a></li>' +
       '</ul>' + (window.skSocial ? window.skSocial() : '') +
       '<p class="foot__tag">' +
-        esc(window.skFootTag ? window.skFootTag() : t('مجموعة صادكو، منذ 1986، والموزّع الوحيد لكريازى.', 'SADKO Group, since 1986, sole distributor of Kiriazi.')) + '</p></div>' +
+        esc(window.skFootTag ? window.skFootTag() : t('مجموعة صادكو، منذ 1986.', 'SADKO Group, since 1986.')) + '</p></div>' +
       '</div><p class="foot__legal">' +
       (window.skLegalHtml ? window.skLegalHtml() : '© ' + t('صادكو جروب', 'SADKO Group') + ' 2026') + '</p></div>';
   }

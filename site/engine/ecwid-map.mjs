@@ -343,6 +343,7 @@ export function toEcwidOrder(order, user = {}, methods = []) {
   const lift = d.hasLift ? 'يوجد مصعد' : 'بدون مصعد';
   const comments = [
     `مرجع الطلب: ${order.ref}`,               // also the idempotency key
+    d.phone2 ? `رقم هاتف إضافى: ${d.phone2}` : null,
     fee == null ? FEES_NOTE_AR : INSTALL_NOTE_AR,
     ...(fee == null ? [] : [`رسوم التوصيل: ${fee} جنيه (${t.methodName})`, ...feeLines]),
     ...couponNotes,

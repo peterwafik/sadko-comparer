@@ -61,6 +61,7 @@ import { verifyIdToken, enabledProviders, authMode } from './engine/oidc.mjs';
 import { openCatalogAdmin } from './engine/catalog-admin.mjs';
 import { openAdminTickets, viewerRole, allowedActions } from './engine/admin-tickets.mjs';
 import { openAnalytics, EVENT_TYPES, FUNNEL_STAGES } from './engine/analytics.mjs';
+import { marketingTags } from './engine/marketing-tags.mjs';
 /* Ecwid — design: docs/superpowers/specs/2026-09-15-ecwid-integration-design.md
    plus revision 2 (2026-09-21). Everything is behind SADKO_ECWID; with the flag
    unset every catalogue path behaves exactly as it did before. */
@@ -2009,7 +2010,7 @@ async function baseCatalog() { return ecwidSource().catalogBase(); }
    that duplicated what Ecwid holds, so the admin portal now edits Ecwid and
    the catalogue is served exactly as Ecwid has it. Old overlay rows are
    listed for the owner to discard (GET /api/admin/leftovers). */
-async function mergedCatalog() { return baseCatalog(); }
+async function mergedCatalogAll() { return baseCatalog(); }
 
 /* ---- production hardening -------------------------------------------------
    Small, dependency-free versions of the things a public server needs. */
@@ -2030,7 +2031,9 @@ const SECURITY_HEADERS = {
     "frame-ancestors 'self'",
     "form-action 'self'",
     // inline handlers/styles are used throughout the static pages
-    "script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com",
+    // googletagmanager: GA4's gtag.js; clarity.ms: Microsoft Clarity (both load
+    // only when their id is set, see /api/tags and assets/js/tags.js)
+    "script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms",
     // gsi/style: the Google sign-in button's own stylesheet
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style",
     "font-src 'self' https://fonts.gstatic.com data:",
@@ -2039,7 +2042,7 @@ const SECURITY_HEADERS = {
     // a blob: URL and scrubs it as <video> — allow self + blob: media, or the
     // camera flight is blocked and every scene falls back to its still.
     "media-src 'self' blob:",
-    "connect-src 'self' https://accounts.google.com",
+    "connect-src 'self' https://accounts.google.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://*.clarity.ms https://c.bing.com",
     "frame-src https://accounts.google.com",
   ].join('; '),
 };
@@ -2117,6 +2120,7 @@ const AUTH_MSG = {
   'password-weak':  ['يجب أن تحتوى كلمة السر على حروف وأرقام.', 'Password must contain both letters and numbers.'],
   'bad-name':       ['اكتب اسمك.', 'Please enter your name.'],
   'bad-phone':      ['رقم الهاتف غير صحيح.', 'That mobile number does not look right.'],
+  'bad-phone2':     ['رقم الهاتف الإضافى غير صحيح. صحّحه أو اتركه فارغاً.', 'The second mobile number does not look right. Correct it or leave it empty.'],
   'email-taken':    ['هذا البريد الإلكترونى مسجَّل من قبل. سجّل دخولك.', 'That email is already registered. Sign in instead.'],
   'bad-credentials':['البريد الإلكترونى أو كلمة المرور غير صحيحة.', 'Wrong email or password.'],
   'too-many':       ['محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة.', 'Too many attempts. Please wait a few minutes and try again.'],
@@ -2556,12 +2560,12 @@ function guestRateOk(ip) {
 
 /* A purchase event is written server-side, never accepted from a browser, so
    it cannot be faked. A guest has no user id — only the anonymous funnel. */
-async function trackPurchase(order) {
+async function trackPurchase(order, vid) {
   try {
     const an = analytics();
     if (!an) return;
-    for (const it of order.items)
-      await an.record({ vid: null, userId: null, productId: it.id, type: 'purchase', meta: { qty: it.qty, guest: true } });
+    await an.recordPurchase({ vid: typeof vid === 'string' ? vid : null, userId: null, items: order.items,
+                              ref: order.ref, guest: true });
   } catch (e) { /* analytics must never affect an order */ }
 }
 
@@ -2981,6 +2985,13 @@ export async function handle(req, res) {
      add_to_cart / checkout_start. `purchase` is NOT accepted from the browser —
      it is written server-side when an order actually lands, so it cannot be
      faked. No personal data: an anonymous visitor id the browser generated. */
+  /* ---- marketing tags: which ids are set (public, they are in every page) ----
+     assets/js/tags.js reads this once per page. An id that is not set, or not
+     well formed, is simply absent and that tool never loads. */
+  if (u.pathname === '/api/tags' && req.method === 'GET') {
+    res.setHeader('cache-control', 'public, max-age=300');
+    return json(200, marketingTags(process.env));
+  }
   if (u.pathname === '/api/track' && req.method === 'POST') {
     const an = analytics();
     if (!an) return json(200, { ok: false });
@@ -3049,6 +3060,23 @@ export async function handle(req, res) {
      Ecwid, and answers with status and tracking only. Every failure gets the
      same "not found", and the per-IP budget is the guest-order one — 6 an hour
      — so an order number cannot be guessed against a phone. */
+  /* Contact + care forms: stored with a reference, then e-mailed if SMTP is set. */
+  if (u.pathname === '/api/messages' && req.method === 'POST') {
+    const ip = clientIp(req);
+    if (!guestRateOk('msg:' + ip)) return json(429, { error: 'too-many' });
+    let b; try { b = await readJson(req, 20_000); } catch (e) { return json(400, { error: 'bad-request' }); }
+    const s = (k, n) => String((b && b[k]) || '').replace(/\r/g, '').trim().slice(0, n);
+    if (s('website', 200)) return json(200, { ok: true, ref: 'MSG-000000' });
+    const kind = s('kind', 10) === 'care' ? 'care' : 'contact';
+    const email = s('email', 160), okMail = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[a-z]{2,}$/i.test(email);
+    const m = { kind, name: s('name', 120), phone: s('phone', 40), email: okMail ? email : '',
+      subject: s('subject', 200).replace(/\n/g, ' '), body: s('body', 8000), ip };
+    if (m.body.length < 5) return json(400, { error: 'empty' });
+    if (m.phone.replace(/\D/g, '').length < 8 && !okMail) return json(400, { error: 'need-contact' });
+    try { return json(200, { ok: true, ref: await saveMessage(m) }); }
+    catch (e) { return json(500, { error: 'store-failed' }); }
+  }
+
   if (u.pathname === '/api/orders/track' && req.method === 'POST') {
     const ip = clientIp(req);
     if (!guestRateOk('track:' + ip)) return json(429, { error: 'too-many' });
@@ -3086,6 +3114,7 @@ export async function handle(req, res) {
         'bad-name': ['اكتب اسمك كاملاً.', 'Please enter your full name.'],
         'bad-email': ['اكتب بريداً إلكترونياً صحيحاً. نسجّل الطلب عليه.', 'Enter a valid email. The order is filed under it.'],
         'bad-phone': ['اكتب رقم موبايل مصرياً صحيحاً. يُنسَّق التوصيل عبر الهاتف.', 'Enter a valid Egyptian mobile number. Delivery is arranged by phone.'],
+        'bad-phone2': ['رقم الهاتف الإضافى غير صحيح. صحّحه أو اتركه فارغاً.', 'The second mobile number does not look right. Correct it or leave it empty.'],
         'bad-governorate': ['اختر المحافظة.', 'Choose your governorate.'],
         'bad-address': ['اكتب العنوان بالتفصيل.', 'Please write the address in full.'],
         'bad-payment': ['اختر طريقة الدفع.', 'Choose a payment method.'],
@@ -3180,7 +3209,9 @@ export async function handle(req, res) {
        phone number. Telling them it failed would lose a sale already made. */
     let pushed = null;
     try { pushed = await esy.pushOrder(order.ref, ORDER_LOADERS); } catch (e) { pushed = null; }
-    if (pushed && pushed.ok) await trackPurchase(order);
+    /* Recorded whether or not Ecwid took it yet: the order exists and is
+       queued, so it is a sale. vid ties it to the visit it came from. */
+    await trackPurchase(order, body && body.vid);
 
     return json(200, {
       ok: true,
@@ -3362,6 +3393,33 @@ export async function handle(req, res) {
       return r.error ? fail(r.error === 'bad-code' ? 400 : r.error === 'locked' ? 423 : 401, r) : moved(r);
     }
     return json(404, { error: 'not-found' });
+  }
+
+  /* Customer messages for the admin portal (fix8); needs the 'customers' section. */
+  if (u.pathname === '/api/admin/messages' || u.pathname.startsWith('/api/admin/messages/')) {
+    const sess = await adminSession(req);
+    if (!sess || sess.stage !== 'full') return json(401, { error: 'no-admin' });
+    if (!allowed(sess.role, sess.perms, 'customers', req.method !== 'GET' && req.method !== 'HEAD')) return json(403, { error: 'forbidden' });
+    const db = await msgDb();
+    if (u.pathname === '/api/admin/messages' && req.method === 'GET') {
+      const st = u.searchParams.get('status') || '';
+      const cols = 'ref,kind,created_at,name,phone,email,subject,body,status,mailed,mail_error';
+      const rows = ['new', 'open', 'done'].includes(st)
+        ? db.prepare('SELECT ' + cols + ' FROM messages WHERE status=? ORDER BY created_at DESC LIMIT 500').all(st)
+        : db.prepare('SELECT ' + cols + ' FROM messages ORDER BY created_at DESC LIMIT 500').all();
+      const E = process.env;
+      return json(200, { items: rows, mail: !!(E.SADKO_SMTP_HOST && E.SADKO_SMTP_USER && E.SADKO_SMTP_PASS && E.SADKO_MAIL_TO) });
+    }
+    const mm = u.pathname.match(/^\/api\/admin\/messages\/(MSG-[0-9A-F]{6})(\/mail)?$/);
+    if (!mm || req.method !== 'POST') return json(404, { error: 'not-found' });
+    const row = db.prepare('SELECT * FROM messages WHERE ref=?').get(mm[1]);
+    if (!row) return json(404, { error: 'not-found' });
+    if (mm[2]) { const ok = await mailMessage(row.ref, row); return json(ok ? 200 : 502, ok ? { ok: true } : { error: 'mail-failed' }); }
+    let b; try { b = await readJson(req, 2000); } catch (e) { return json(400, { error: 'bad-request' }); }
+    const st = b && b.status;
+    if (!['new', 'open', 'done'].includes(st)) return json(400, { error: 'bad-status' });
+    db.prepare('UPDATE messages SET status=? WHERE ref=?').run(st, row.ref);
+    return json(200, { ok: true });
   }
 
   if (u.pathname.startsWith('/api/admin/')) {
@@ -4186,6 +4244,13 @@ export async function handle(req, res) {
           stats,
         });
       }
+      // traffic and sales by day and by source (the "Traffic & sales" page)
+      if (rest === 'analytics/traffic' && req.method === 'GET') {
+        const an = analytics();
+        if (!an) return json(200, { available: false });
+        return json(200, Object.assign({ available: true, tags: marketingTags(process.env) },
+          await an.traffic(u.searchParams.get('days'))));
+      }
       // per-product funnel, used by the product editor / list drill-down
       if (seg[0] === 'analytics' && seg[1] === 'product' && seg[2] && req.method === 'GET') {
         const an = analytics();
@@ -4638,7 +4703,7 @@ export async function handle(req, res) {
         if (r.error) return json(400, authErr(r.error, lang));
         // Close the funnel: record a purchase event per line item, server-side so
         // it is authoritative (the browser cannot fabricate a purchase).
-        try { const an = analytics(); if (an) await an.recordPurchase({ vid: b.vid, userId: me.id, items: r.order.items }); } catch (e) {}
+        try { const an = analytics(); if (an) await an.recordPurchase({ vid: b.vid, userId: me.id, items: r.order.items, ref: r.order.ref }); } catch (e) {}
 
         /* Hand the order to Ecwid so staff fulfil it from the desk they know.
            Deliberately NOT awaited: the customer's receipt already exists, and
@@ -5011,7 +5076,7 @@ export async function handle(req, res) {
   res.setHeader('content-type', MIME[path.extname(f).toLowerCase()] || 'application/octet-stream');
   createReadStream(f).pipe(res);
 }
-const HTTP_SERVER = http.createServer(handle);
+const HTTP_SERVER = http.createServer((await import('./seo-ssr.mjs')).wrap(handle));
 
 /* Hosts stop a container by sending SIGTERM and then killing it. Close the
    listener, let in-flight requests finish, and check the databases point
@@ -5120,3 +5185,104 @@ SERVER = HTTP_SERVER.listen(PORT, async () => {
   }
   setInterval(() => { const db = accounts(); if (db) db.sweep().catch(() => {}); }, 10 * 60 * 1000).unref();
 });
+
+/* SADKO: categories kept off the site until ready (Crafts). Remove the id to show them again. */
+const HIDE_CATS = new Set(['167433056']);
+async function mergedCatalog(...a) { const l = await mergedCatalogAll(...a);
+  return Array.isArray(l) ? l.filter(p => !HIDE_CATS.has(String(p.categoryId)) && !(p.categoryIds || []).some(c => HIDE_CATS.has(String(c)))) : l; }
+
+/* ---- messages from the contact and care forms (fix7) ----------------------
+   Every message is stored in data/messages.db with a reference (MSG-XXXXXX)
+   and, when SADKO_SMTP_HOST/USER/PASS and SADKO_MAIL_TO are set, e-mailed.
+   Port 465 = TLS from the start; any other port = STARTTLS. No npm package. */
+let MSG_DB = null;
+async function msgDb() {
+  if (MSG_DB) return MSG_DB;
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(path.join(ROOT, 'data', 'messages.db'));
+  db.exec(`CREATE TABLE IF NOT EXISTS messages(ref TEXT PRIMARY KEY, kind TEXT, created_at TEXT,
+    name TEXT, phone TEXT, email TEXT, subject TEXT, body TEXT, ip TEXT,
+    status TEXT DEFAULT 'new', mailed INTEGER DEFAULT 0, mail_error TEXT)`);
+  return (MSG_DB = db);
+}
+async function saveMessage(m) {
+  const db = await msgDb(); let ref = '';
+  for (let t = 0; t < 6; t++) {
+    ref = 'MSG-' + Buffer.from(globalThis.crypto.getRandomValues(new Uint8Array(3))).toString('hex').toUpperCase();
+    try {
+      db.prepare('INSERT INTO messages(ref,kind,created_at,name,phone,email,subject,body,ip) VALUES(?,?,?,?,?,?,?,?,?)')
+        .run(ref, m.kind, new Date().toISOString(), m.name, m.phone, m.email, m.subject, m.body, m.ip);
+      break;
+    } catch (e) { if (t === 5) throw e; }
+  }
+  mailMessage(ref, m).catch(() => {});
+  return ref;
+}
+async function mailMessage(ref, m) {
+  const E = process.env, to = String(E.SADKO_MAIL_TO || '').split(',').map(x => x.trim()).filter(Boolean);
+  if (!E.SADKO_SMTP_HOST || !E.SADKO_SMTP_USER || !E.SADKO_SMTP_PASS || !to.length) return false;
+  const db = await msgDb(), from = E.SADKO_MAIL_FROM || E.SADKO_SMTP_USER;
+  const subject = '[' + ref + '] ' + (m.kind === 'care' ? 'Customer care: ' : 'Contact: ') + (m.subject || '');
+  const text = 'Reference: ' + ref + '\nForm: ' + m.kind + '\nReceived: ' + new Date().toISOString() +
+    (m.name ? '\nName: ' + m.name : '') + (m.phone ? '\nPhone: ' + m.phone : '') + (m.email ? '\nE-mail: ' + m.email : '') +
+    '\n\n' + m.body + '\n';
+  try {
+    await smtpSend({ host: E.SADKO_SMTP_HOST, port: E.SADKO_SMTP_PORT, user: E.SADKO_SMTP_USER, pass: E.SADKO_SMTP_PASS,
+      from, to, data: mailData(from, to, subject, text, m.email) });
+    db.prepare('UPDATE messages SET mailed=1, mail_error=NULL WHERE ref=?').run(ref);
+    return true;
+  } catch (e) {
+    db.prepare('UPDATE messages SET mail_error=? WHERE ref=?').run(String((e && e.message) || e).slice(0, 200), ref);
+    return false;
+  }
+}
+function mailData(from, to, subject, text, replyTo) {
+  const b64 = x => Buffer.from(String(x), 'utf8').toString('base64');
+  const h = ['From: SADKO website <' + from + '>', 'To: ' + to.join(', '), 'Subject: =?UTF-8?B?' + b64(subject) + '?=',
+    'Date: ' + new Date().toUTCString(), 'Message-ID: <' + Date.now() + '.' + Math.random().toString(36).slice(2) + '@sadko-group.com>',
+    'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64'];
+  if (replyTo) h.push('Reply-To: ' + replyTo);
+  return h.join('\r\n') + '\r\n\r\n' + b64(text).replace(/.{1,76}/g, '$&\r\n').replace(/\r\n$/, '');
+}
+async function smtpSend(o) {
+  const tls = await import('node:tls'), net = await import('node:net');
+  const port = Number(o.port) || 465, implicit = port === 465, b64 = x => Buffer.from(String(x), 'utf8').toString('base64');
+  const steps = [[null, 220], ['EHLO sadko-group.com', 250]];
+  if (!implicit) steps.push(['STARTTLS', 220, 'tls'], ['EHLO sadko-group.com', 250]);
+  steps.push(['AUTH LOGIN', 334], [b64(o.user), 334], [b64(o.pass), 235], ['MAIL FROM:<' + o.from + '>', 250]);
+  for (const t of o.to) steps.push(['RCPT TO:<' + t + '>', 250]);
+  steps.push(['DATA', 354], [o.data + '\r\n.', 250], ['QUIT', 221]);
+  return new Promise((resolve, reject) => {
+    let sock, buf = '', i = 0, done = false;
+    const fail = e => { if (done) return; done = true; try { sock.destroy(); } catch (x) {} reject(e); };
+    const next = () => {
+      i++;
+      if (i >= steps.length) { done = true; try { sock.end(); } catch (x) {} return resolve(true); }
+      sock.write(steps[i][0] + '\r\n');
+    };
+    const onData = d => {
+      buf += d.toString('utf8');
+      let k;
+      while ((k = buf.indexOf('\r\n')) >= 0) {
+        const line = buf.slice(0, k); buf = buf.slice(k + 2);
+        if (!/^\d{3}( |$)/.test(line)) continue;
+        const code = +line.slice(0, 3), want = steps[i][1];
+        if (code !== want && !(want === 250 && code === 251)) return fail(new Error('smtp ' + code + ' at step ' + i));
+        if (steps[i][2] === 'tls') {
+          const plain = sock; plain.removeAllListeners('data'); plain.removeAllListeners('error'); plain.setTimeout(0);
+          sock = tls.connect({ socket: plain, servername: o.host }, () => next());
+          hook(); return;
+        }
+        next();
+        if (done) return;
+      }
+    };
+    const hook = () => {
+      sock.setTimeout(20000, () => fail(new Error('timeout at step ' + i)));
+      sock.on('data', onData); sock.on('error', e => fail(new Error('net ' + (e.code || 'error') + ' at step ' + i)));
+      sock.on('close', () => fail(new Error('closed at step ' + i)));
+    };
+    sock = implicit ? tls.connect({ host: o.host, port, servername: o.host }) : net.connect({ host: o.host, port });
+    hook();
+  });
+}

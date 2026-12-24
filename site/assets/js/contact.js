@@ -188,15 +188,16 @@
             '<textarea class="textarea" name="message" id="ct-message" rows="6" placeholder="' +
               esc(t('مثلاً: أود معرفة ما إذا كانت ثلاجة كريازى 16 قدماً متوفرة فى معرض المهندسين، وكم سعرها بالتقسيط.',
                 'e.g. I would like to know whether the 16 cu ft Kiriazi fridge is available in the Mohandessin showroom, and its instalment price.')) + '"></textarea>' +
-            '<span class="field__hint">' + esc(t('ما تكتبه هنا يبقى فى متصفحك، فالصفحة لا تخزّنه ولا ترسله دون علمك.',
-              'What you type stays in your browser: this page neither stores it nor sends it behind your back.')) + '</span></label>' +
+            '<span class="field__hint">' + esc(t('حين تضغط «أرسل الرسالة» تصل رسالتك مباشرة إلى صادكو وتحصل على رقم مرجعى.',
+              'When you press Send message, it goes straight to SADKO and you get a reference number.')) + '</span></label>' +
 
           '<label class="field mt16"><span class="field__l">' + esc(t('معاينة الرسالة', 'Message preview')) + '</span>' +
             '<textarea class="textarea" id="ct-preview" readonly rows="10"></textarea>' +
             '<span class="field__hint" id="ct-hint"></span></label>' +
 
           '<div class="row mt16">' +
-            '<a class="btn btn--primary" id="ct-mailto" href="mailto:' + MAIL + '" style="flex:0 1 auto">' +
+            '<button type="submit" class="btn btn--primary" id="ct-send" style="flex:0 1 auto">' + esc(t('أرسل الرسالة', 'Send message')) + '</button>' +
+            '<a class="btn btn--ghost" id="ct-mailto" href="mailto:' + MAIL + '" style="flex:0 1 auto">' +
               esc(t('افتح بريدى بهذه الرسالة', 'Open my e-mail with this message')) + '</a>' +
             '<button type="button" class="btn btn--ghost" id="ct-copy" style="flex:0 1 auto">' +
               esc(t('انسخ نص الرسالة', 'Copy the message text')) + '</button>' +
@@ -257,6 +258,29 @@
       return { subject: subject, body: body };
     }
 
+    /* fix7: send the message to the server, which answers with a reference */
+    let ctBusy = false;
+    function sendCt() {
+      if (ctBusy) return;
+      const v = read(), m = sync(), st = root.querySelector('#ct-status'), btn = root.querySelector('#ct-send');
+      const say = x => { if (st) st.textContent = x; };
+      const failed = t('لم تُرسَل الرسالة. حاول مرة أخرى أو اتصل على 19140.', 'The message was not sent. Try again or call 19140.');
+      if (!v.message) { say(t('اكتب رسالتك أولاً.', 'Please write your message first.')); return; }
+      ctBusy = true; if (btn) btn.disabled = true; say(t('جارٍ الإرسال…', 'Sending…'));
+      fetch('/api/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind: 'contact', name: v.name || '', phone: v.phone || '', email: v.email || '', subject: m.subject, body: m.body }) })
+        .then(r => r.json().then(j => ({ ok: r.ok, j: j || {} })))
+        .then(x => {
+          if (x.ok && x.j.ref) say(t('وصلت رسالتك إلى صادكو. رقمها المرجعى ' + x.j.ref + '، فاحتفظ به إن اتصلت بنا.',
+            'Your message reached SADKO. Its reference number is ' + x.j.ref + '; keep it in case you call us.'));
+          else if (x.j.error === 'need-contact') say(t('اكتب رقم هاتفك أو بريدك حتى نرد عليك.', 'Add your phone number or e-mail so we can reply.'));
+          else if (x.j.error === 'too-many') say(t('رسائل كثيرة من هذا الاتصال. من فضلك اتصل على 19140.', 'Too many messages from this connection. Please call 19140.'));
+          else say(failed);
+        })
+        .catch(() => say(failed))
+        .then(() => { ctBusy = false; if (btn) btn.disabled = false; });
+    }
+
     /* ================= events ================= */
 
     root.innerHTML = lanes() + router() + branches() + form();
@@ -265,7 +289,7 @@
     root.addEventListener('change', e => { if (e.target.closest('#ct-form')) sync(); });
     root.addEventListener('submit', e => {
       if (!e.target.matches('#ct-form')) return;
-      e.preventDefault();               // there is nothing to submit to
+      e.preventDefault(); sendCt(); return;
       sync();
       const a = root.querySelector('#ct-mailto');
       if (a) a.focus();

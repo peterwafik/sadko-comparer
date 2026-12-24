@@ -110,7 +110,7 @@
         return '<ol>' + b.items.filter(shown).map(i => '<li>' + E(pick(i)) + '</li>').join('') + '</ol>';
       case 'note':
         return '<p class="note note--' + (b.k || 'info') + '">' + E(t(b.ar, b.en)) + '</p>';
-      case 'todo':
+      case 'todo': return '';
         return '<div class="note note--warn doc-flag">' +
           '<span class="badge badge--amber">' + E(t('يحتاج إلى اعتماد صادكو', 'Needs SADKO sign-off')) + '</span>' +
           '<span>' + E(t(b.ar, b.en)) + '</span></div>';
@@ -297,8 +297,8 @@
               ['اطلب رقماً مرجعياً للطلب واحتفظ به، واحتفظ بنسخة من الرسالة التى أرسلتها.', 'Ask for a reference number and keep it, and keep a copy of the message you sent.'],
             ]),
             note('info',
-              'لا يفتح هذا الموقع تذكرة صيانة تلقائياً ولا يتابعها، ولا يوجد نظام تتبع عبر الإنترنت. وما يقوم به هو تجهيز الطلب مكتوباً بصورة صحيحة. أما الإرسال والمتابعة فيتمان عبر الهاتف أو البريد الإلكترونى.',
-              'This site does not open or track a service ticket automatically, and there is no online tracking system. What it does is prepare a properly written request. Sending and following up happen by phone or e-mail.'),
+              'أرسل طلبك من صفحة خدمة العملاء لتحصل فوراً على رقم مرجعى، واذكره حين تتابع بالهاتف أو البريد.',
+              'Send your request from the Customer care page and you get a reference number at once. Quote it when you follow up by phone or e-mail.'),
             links([
               ['مركز خدمة العملاء', 'Customer care', 'care.html'],
               ['أجهزتى والضمان', 'My appliances & warranty', 'appliances.html'],
@@ -335,10 +335,9 @@
             'This is read from the product descriptions in the catalogue itself: it describes what is typical, not a promise on every product.'],
           blocks: [
             ul([
-              ['القاهرة الكبرى والجيزة: التغطية الأساسية، ومعظم أوصاف المنتجات تذكر توصيلاً بدون رسوم إليهما.', 'Greater Cairo and Giza: the core coverage, and most product descriptions mention delivery at no charge there.'],
-              ['الإسكندرية: مذكورة مع القاهرة والجيزة فى أوصاف التوصيل والتركيب.', 'Alexandria: named alongside Cairo and Giza in the delivery and installation notes.'],
-              ['الساحل الشمالى: موسمى وعليه رسوم إضافية بحسب وصف المنتج، ومعرض مارينا نفسه يعمل فى الصيف فقط.', 'The North Coast: seasonal and with an extra fee per the product description; the Marina showroom itself opens only in summer.'],
-              ['باقى المحافظات: غير مذكورة فى بيانات المنتجات، فاسأل خدمة العملاء على ' + TEL + ' قبل الطلب.', 'Other governorates: not stated in the product data, so ask customer care on ' + TEL + ' before ordering.'],
+              ['القاهرة الكبرى والجيزة والإسكندرية: التغطية الأساسية، والتوصيل إليها 250 جنيه لأول جهاز و50 جنيه لكل جهاز إضافى، وبحد أقصى 350 جنيه.', 'Greater Cairo, Giza and Alexandria: the core coverage. Delivery there is EGP 250 for the first item plus EGP 50 for each extra item, up to EGP 350.'],
+              ['الساحل الشمالى: معرض مارينا يعمل فى شهور الصيف فقط.', 'The North Coast: the Marina showroom opens in the summer months only.'],
+              ['باقى المحافظات: يُحسب رسم التوصيل عند إتمام الطلب بحسب المحافظة وحجم كل جهاز.', 'Other governorates: the delivery fee is calculated at checkout from your governorate and the size of each appliance.'],
             ]),
             note('warn',
               'يختلف التوصيل والتركيب من منتج إلى آخر ومن محافظة إلى أخرى. وصفحة المنتج نفسها هى أدق مصدر، وأى تأكيد نهائى يتم مع خدمة العملاء أو المعرض.',
@@ -354,9 +353,9 @@
           h: ['الرسوم: ما نعرفه وما يجب أن تتأكد منه', 'Fees: what we know, and what you must confirm'],
           blocks: [
             defs([
-              ['التوصيل المجانى', 'Free delivery',
-               'تذكر أوصاف كثيرة فى الكتالوج «توصيلاً بدون رسوم» إلى القاهرة والجيزة والإسكندرية. وهذه العبارة مأخوذة من وصف المنتج، فتأكد من ورودها فى صفحة المنتج الذى تشتريه تحديداً.',
-               'Many descriptions in the catalogue say delivery is free to Cairo, Giza and Alexandria. That sentence comes from the product description, so check it is present on the page of the exact product you are buying.'],
+              ['التوصيل', 'Delivery',
+               'التوصيل إلى القاهرة والجيزة والإسكندرية: 250 جنيه لأول جهاز و50 جنيه لكل جهاز إضافى، وبحد أقصى 350 جنيه مهما كان عدد الأجهزة. وفى باقى المحافظات تُحسب الرسوم حسب المحافظة وحجم الجهاز.',
+               'Delivery to Cairo, Giza and Alexandria: EGP 250 for the first item plus EGP 50 for each extra item, up to EGP 350 however many items. Other governorates are charged by governorate and product size.'],
               ['رسوم الساحل الشمالى', 'North Coast fee',
                'التوصيل إلى الساحل موسمى وعليه رسوم إضافية بحسب وصف المنتج. أما قيمة الرسم نفسها فغير مذكورة فى البيانات. اسأل خدمة العملاء.',
                'North Coast delivery is seasonal and carries an extra fee per the product description. The amount itself is not in the data. Ask customer care.'],
@@ -423,9 +422,9 @@
                  ['اتركه قائماً قبل التشغيل كما ينص دليل الاستخدام، واترك فتحات تهوية من الخلف ومن الجانبين.', 'Let it stand before switching on as the manual says, and leave ventilation gaps behind and at the sides.']],
                 [['غسالة', 'Washing machine'], ['نعم، مياه وصرف', 'Yes, water and drain'], ['فنى', 'A technician'],
                  ['فك مسامير النقل قبل أول غسلة، ومحبس مياه صالح، ونقطة صرف بارتفاع مناسب، وأرضية مستوية.', 'Remove the transit bolts before the first wash; a working water tap, a drain point at the right height, and a level floor.']],
-                [['موقد غاز', 'Gas cooker'], ['نعم، وصلة غاز', 'Yes, a gas connection'], ['فنى مؤهل معتمد، وغالباً برسوم', 'A qualified approved technician, usually for a fee'],
+                [['موقد غاز', 'Gas cooker'], ['نعم، وصلة غاز', 'Yes, a gas connection'], ['فنى معتمد من شركة الغاز', 'A technician approved by the gas company'],
                  ['غاز طبيعى أم أسطوانة (الفوهات تختلف)، وتهوية فى المطبخ، واختبار تسريب بالصابون أمامك.', 'Natural gas or cylinder (the jets differ), kitchen ventilation, and a soapy leak test done in front of you.']],
-                [['تكييف سبليت', 'Split air conditioner'], ['نعم، تركيب متخصص', 'Yes, specialist installation'], ['فنى معتمد، وغالباً برسوم', 'An approved technician, usually for a fee'],
+                [['تكييف سبليت', 'Split air conditioner'], ['نعم، تركيب متخصص', 'Yes, specialist installation'], ['فنى معتمد', 'An approved technician'],
                  ['موضع جيد التهوية للوحدة الخارجية، ومسار للمواسير، وميل لخرطوم الصرف، والمواسير الزائدة تُحتسب.', 'A ventilated spot for the outdoor unit, a route for the pipes, a fall on the drain hose, and extra piping is charged.']],
                 [['سخان غاز / كهربائى', 'Gas / electric water heater'], ['نعم', 'Yes'], ['فنى معتمد', 'An approved technician'],
                  ['تثبيت قوى، ومحبس، وصمام أمان، وتهوية لسخان الغاز، وخط كهربائى مخصص للسخان الكهربائى.', 'A strong mounting, an isolating valve, a safety valve, ventilation for gas, and a dedicated circuit for electric.']],
@@ -444,11 +443,11 @@
           id: 'after',
           h: ['إذا تأخر الموعد أو وقعت مشكلة', 'If the appointment slips or something goes wrong'],
           blocks: [
-            p('لا يوجد نظام تتبع عبر الإنترنت على هذا الموقع، ولن نعرض لك حالة شحنة غير حقيقية. وأسرع طريق هو المعرض الذى طلبت منه أو الخط الساخن ' + TEL + '، ومعك رقم الطلب أو الفاتورة.',
-              'There is no online tracking system on this site and we are not going to show you a fake shipment status. The fastest route is the showroom you ordered from, or the hotline ' + TEL + ', with your order or invoice number to hand.'),
+            p('يمكنك متابعة طلبك من صفحة الطلبات برقم الطلب SDK ورقم هاتفك. ولغير ذلك فأسرع طريق هو المعرض الذى طلبت منه أو الخط الساخن ' + TEL + ' أو بريد خدمة العملاء ' + MAIL + '، ومعك رقم الطلب أو الفاتورة.',
+              'You can follow an order on the Orders page with your SDK order number and phone. For anything else, the fastest route is the showroom you ordered from, the hotline ' + TEL + ' or the customer-care e-mail ' + MAIL + ', with your order or invoice number to hand.'),
             ul([
               ['إذا تأكد الطلب وسُلّم إلى شركة شحن، فاسأل خدمة العملاء عن رقم الشحنة وطريقة تتبعها.', 'If the order has been confirmed and handed to a courier, ask customer care for the shipment number and how to track it.'],
-              ['الطلبات المحفوظة على هذا الموقع مخزَّنة فى متصفحك، وتُؤكَّد بمكالمة، ولا تصل إلى أحد من تلقاء نفسها.', 'Orders saved on this site are stored in your browser and are confirmed by a phone call. They do not reach anyone on their own.'],
+              ['يُسجَّل طلبك على خادم صادكو ويصل إلى فريق المبيعات فور إتمامه، ثم نتصل بك لتأكيده.', 'Your order is recorded on SADKO’s server and reaches the sales team as soon as you place it. We then call you to confirm it.'],
               ['اطلب رقماً مرجعياً واحتفظ به، واحتفظ بأى رسالة أرسلتها.', 'Ask for a reference number and keep it, along with any message you sent.'],
             ]),
             todo('لا توجد مدة تنفيذ (SLA) معتمدة منشورة للتوصيل أو التركيب فى هذه النسخة. ويُحدَّد الموعد مع المعرض أو خدمة العملاء.',
@@ -478,7 +477,7 @@
               needs('compare', ['تجلب مقارنة الأسعار صفحات منتجات عامة من متاجر مدعومة، فهو بحث عن منتج، لا عنك أنت.', 'Price comparison fetches public product pages from supported stores: a search about a product, not about you.']),
               ['لا توجد أى بيانات بطاقات على هذا الموقع البتة: لا رقم بطاقة، ولا رمز CVV، ولا صفحة دفع.', 'No card details anywhere on this site at all: no card number, no CVV, no payment page.'],
               ['إذا سجّلت الدخول بحساب جوجل: نتلقى منهم اسمك وبريدك الإلكترونى فقط، ولا نرى كلمة مرور جوجل ولا نصل إلى أى شىء آخر فى حسابك.', 'If you sign in with Google: we receive only your name and e-mail. We never see your Google password and cannot reach anything else in your account.'],
-              ['لا يوجد تتبع إعلانى ولا تحليلات من طرف ثالث على هذه الصفحات.', 'No advertising trackers and no third-party analytics on these pages.'],
+              ['نقيس زيارات الموقع لتحسينه. وتعمل أدوات القياس من جوجل ومايكروسوفت بملفات تعريف الارتباط فقط إذا ضغطت «موافق» فى شريط الموافقة. ولا يوجد بكسل إعلانى.', 'We measure visits to improve the site. The Google and Microsoft measurement tools use cookies only if you press Accept on the consent bar. There are no advertising pixels.'],
               ['تُحمَّل الخطوط من هذا الموقع نفسه، لا من طرف ثالث.', 'Fonts load from this site itself, not from a third party.'],
             ]),
           ],
@@ -498,8 +497,8 @@
               ['الطلبات', 'Orders', 'إذا قدّمت طلباً: المنتجات، وبيانات التوصيل، وطريقة دفع بدون بطاقات. ورسوم التوصيل متى حُسبت عند إتمام الطلب. أما رسوم التركيب فتؤكدها خدمة العملاء.', 'If you place an order: the items, the delivery details, and a non-card payment method. The delivery fee is stored when it was calculated at checkout. Customer care confirms any installation charge.'],
             ]),
             note('info',
-              'فى هذه النسخة التجريبية تعمل معظم الصفحات دون تسجيل دخول أصلاً، أى أنك إن لم تُنشئ حساباً، فلا توجد بيانات شخصية لك على أى خادم لهذا الموقع.',
-              'In this preview most pages work without signing in at all, so if you do not create an account, this site holds no personal data of yours on any server.'),
+              'تعمل معظم الصفحات دون تسجيل دخول أصلاً، أى أنك إن لم تُنشئ حساباً، فلا توجد بيانات شخصية لك على أى خادم لهذا الموقع.',
+              'Most pages work without signing in at all, so if you do not create an account, this site holds no personal data of yours on any server.'),
             todo('مدة الاحتفاظ بالبيانات، والمسؤول عن حماية البيانات فى صادكو، وإجراء طلب نسخة من بياناتك: كلها تحتاج اعتماداً رسمياً من الشركة قبل أن تُكتب هنا التزاماً.',
               'The data-retention period, SADKO’s data-protection contact, and the procedure for requesting a copy of your data all need formal company sign-off before being written here as a commitment.'),
           ],
@@ -557,7 +556,10 @@
           h: ['التتبع والأطراف الأخرى', 'Tracking and third parties'],
           blocks: [
             ul([
-              ['لا توجد تحليلات من طرف ثالث ولا بكسل إعلانى ولا ملفات تعريف ارتباط للتتبع على هذه الصفحات.', 'No third-party analytics, advertising pixels or tracking cookies on these pages.'],
+              ['Google Analytics: يقيس الزيارات والمنتجات المشاهدة والسلة والطلبات وقيمتها وعمليات البحث والضغط على الخط الساخن وواتساب. قبل موافقتك لا يحفظ ملفات تعريف ارتباط ويرسل إشارات مجهولة فقط، وبعدها يحفظ ملفات تعريف ارتباط للقياس. ولا نرسل إليه اسمك أو رقم هاتفك أو عنوانك.', 'Google Analytics: measures visits, products viewed, cart, orders and their value, searches, and clicks on the hotline and WhatsApp. Before you accept, it stores no cookies and sends only anonymous signals; after you accept, it stores measurement cookies. We do not send it your name, phone number or address.'],
+              ['Microsoft Clarity: خرائط نقر وتسجيلات لطريقة استخدام الصفحات، ولا يعمل إطلاقاً إلا بعد موافقتك.', 'Microsoft Clarity: click heatmaps and recordings of how pages are used. It does not load at all unless you accept.'],
+              ['قياس صادكو نفسه: نسجل على خادمنا مصدر كل زيارة وخطوات الشراء برقم زائر عشوائى محفوظ فى متصفحك. وإذا قدّمت طلباً، نربطه بالزيارة التى جاء منها لنعرف أى إعلان أو موقع أوصلك إلينا.', 'SADKO’s own measurement: our server records where each visit came from and the buying steps, using a random visitor number kept in your browser. If you place an order, we link it to the visit it came from, to learn which ad or site brought you.'],
+              ['لتغيير اختيارك، امسح بيانات هذا الموقع من إعدادات المتصفح، وسيظهر شريط الموافقة من جديد. ولا يوجد بكسل إعلانى على هذه الصفحات.', 'To change your choice, clear this site’s data in your browser settings and the consent bar will appear again. There are no advertising pixels on these pages.'],
               ['يُحمَّل خط (Cairo) من هذا الموقع نفسه، ولا يصل طلبه إلى جوجل.', 'The Cairo font loads from this site itself, so no font request goes to Google.'],
               ['قد تُحمَّل صور المنتجات من الخوادم نفسها التى قُرئ منها الكتالوج.', 'Product images may load from the same servers the catalogue was read from.'],
               ['روابط مثل موقع شركة الشحن أو مواقع المتاجر الأخرى تنقلك إلى مواقع لا صلة لنا بها، وتخضع لسياساتها هى.', 'Links such as a courier’s site or other stores take you to sites unrelated to us, under their own policies.'],
@@ -588,8 +590,8 @@
           id: 'use',
           h: ['استخدام الموقع', 'Using this site'],
           blocks: [
-            p('هذا الموقع نسخة معاد تصميمها (Rebrand Preview) لصادكو جروب، تعرض كتالوج منتجات وأدوات تساعدك على الاختيار: ترشيحات، ' + (window.skFeature && !window.skFeature.on('compare') ? '' : 'ومقارنة أسعار، ') + (!(window.skFeature && !window.skFeature.on('guides')) ? 'وأدلة شراء، ' : '') + (!(window.skFeature && !window.skFeature.on('plan')) ? 'وخطط تجهيز' : '') + '. واستخدامك للموقع يعنى موافقتك على الإرشادات المكتوبة هنا.',
-              'This site is a rebrand preview for SADKO Group. It presents a product catalogue and tools that help you choose: recommendations, ' + (window.skFeature && !window.skFeature.on('compare') ? '' : 'price comparison, ') + [!(window.skFeature && !window.skFeature.on('guides')) ? 'buying guides' : '', !(window.skFeature && !window.skFeature.on('plan')) ? 'shopping plans' : ''].filter(Boolean).join(' and ') + '. Using the site means you accept the guidance set out here.'),
+            p('هذا هو موقع صادكو جروب، ويعرض كتالوج منتجات وأدوات تساعدك على الاختيار: ترشيحات، ' + (window.skFeature && !window.skFeature.on('compare') ? '' : 'ومقارنة أسعار، ') + (!(window.skFeature && !window.skFeature.on('guides')) ? 'وأدلة شراء، ' : '') + (!(window.skFeature && !window.skFeature.on('plan')) ? 'وخطط تجهيز' : '') + '. واستخدامك للموقع يعنى موافقتك على الإرشادات المكتوبة هنا.',
+              'This is the SADKO Group website. It presents a product catalogue and tools that help you choose: recommendations, ' + (window.skFeature && !window.skFeature.on('compare') ? '' : 'price comparison, ') + [!(window.skFeature && !window.skFeature.on('guides')) ? 'buying guides' : '', !(window.skFeature && !window.skFeature.on('plan')) ? 'shopping plans' : ''].filter(Boolean).join(' and ') + '. Using the site means you accept the guidance set out here.'),
             ul([
               ['استخدم الموقع للأغراض الشخصية والمشروعة فقط.', 'Use the site for personal, lawful purposes only.'],
               ['لا تحاول سحب الكتالوج آلياً، أو إثقال الخادم بطلبات كثيرة، أو تعطيل الخدمة.', 'Do not scrape the catalogue automatically, overload the server with requests, or disrupt the service.'],
@@ -706,7 +708,7 @@
     const toc = page.sections.filter(shown).map(s =>
       '<a class="chip chip--mute" href="#' + E(key + '-' + s.id) + '">' + E(pick(s.h)) + '</a>').join('');
     return '<div class="panel info-top">' +
-      block(BANNER) +
+      '' +
       '<p class="chips info-toc" aria-label="' + E(t('محتويات الصفحة', 'On this page')) + '">' + toc + '</p>' +
       '<p class="info-updated">' + E(t('آخر تحديث', 'Last updated')) + ': ' +
       '<time datetime="' + UPDATED + '">' + E(A() ? A().date(UPDATED) : UPDATED) + '</time></p>' +

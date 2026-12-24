@@ -42,10 +42,13 @@ const RAIL_MATCH = {
   bestSellers: /مبيع/,
 };
 
+const NEW_LIMIT = 48;
+
 const TITLES = {
   offers: { titleAr: 'عروض صادكو', titleEn: 'SADKO offers' },
   bestSellers: { titleAr: 'الأكثر مبيعاً', titleEn: 'Best sellers' },
   featured: { titleAr: 'مختارات صادكو', titleEn: "SADKO's picks" },
+  newArrivals: { titleAr: 'توفّر حديثاً', titleEn: 'New arrivals' },
 };
 
 /* Find the curated categories in whatever store we are pointed at. Returns
@@ -66,7 +69,11 @@ const inCat = (p, cat) => cat != null && (
   (Array.isArray(p.categoryIds) && p.categoryIds.map(String).includes(cat)));
 
 export function deriveRails(products, {
-  categories = [], offersCategoryId = null, bestSellersCategoryId = null, limit = 24,
+  /* The hub shows only the first few of each rail (the admin's limit, 8 by
+     default); the rest are for the rail's "see all" page, so the lists are
+     kept whole. New arrivals stop at NEW_LIMIT: past that it is just the
+     catalogue sorted by date. */
+  categories = [], offersCategoryId = null, bestSellersCategoryId = null, limit = 500,
 } = {}) {
   const ids = resolveRailCategories(categories, {
     offers: offersCategoryId, bestSellers: bestSellersCategoryId,
@@ -79,9 +86,9 @@ export function deriveRails(products, {
   const buyable = (products || []).filter(p => p && p.inStock !== false && !p.incomplete);
 
   const out = {};
-  const put = (key, list) => {
+  const put = (key, list, cap = limit) => {
     if (!list.length) return;                    // omitted, never padded
-    out[key] = { ...TITLES[key], ids: list.slice(0, limit).map(p => String(p.id)) };
+    out[key] = { ...TITLES[key], ids: list.slice(0, Math.min(cap, limit)).map(p => String(p.id)) };
   };
 
   const offers = buyable.filter(p => inCat(p, ids.offers));
@@ -103,6 +110,14 @@ export function deriveRails(products, {
     .filter(p => !inOffers.has(String(p.id)))
     .filter(p => p.compareToPrice != null && p.price != null && p.compareToPrice > p.price)
     .sort((a, b) => (b.compareToPrice - b.price) - (a.compareToPrice - a.price)));
+
+  /* newArrivals = the products most recently ADDED to the store, newest first
+     (Ecwid's createTimestamp, mapped to createdAt). Admin ticket #1, 2026-12-22.
+     Same buyable rule as every rail; a product with no creation date is left
+     out rather than guessed at. */
+  put('newArrivals', buyable
+    .filter(p => Number(p.createdAt) > 0)
+    .sort((a, b) => Number(b.createdAt) - Number(a.createdAt)), NEW_LIMIT);
 
   return out;
 }

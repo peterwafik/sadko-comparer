@@ -9,6 +9,9 @@
   'use strict';
 
   var SORTS = ['default', 'price-asc', 'price-desc', 'newest', 'best'];
+  /* The shop's product rails, each of which has its own "see all" page
+     (shop.html?rail=<key>). The ids come from data/collections.json. */
+  var RAILS = ['offers', 'newArrivals', 'featured', 'bestSellers'];
 
   function num(v) {
     var n = parseInt(v, 10);
@@ -27,13 +30,15 @@
       max: num(p.get('max')),
       sort: SORTS.indexOf(sort) >= 0 ? sort : 'default',
       page: (isFinite(page) && page >= 1) ? page : 1,
-      all: p.get('all') === '1'
+      all: p.get('all') === '1',
+      rail: RAILS.indexOf(p.get('rail')) >= 0 ? p.get('rail') : ''
     };
   }
 
   function stateToSearch(s) {
     var p = new URLSearchParams();
     if (s.all) p.set('all', '1');
+    if (s.rail) p.set('rail', s.rail);
     if (s.cat) p.set('cat', s.cat);
     if (s.q) p.set('q', s.q);
     if (s.brands && s.brands.length) p.set('brand', s.brands.join(','));
@@ -46,7 +51,7 @@
   }
 
   function isBrowse(s) {
-    return !!(s.all || s.cat || s.q || (s.brands && s.brands.length) ||
+    return !!(s.all || s.rail || s.cat || s.q || (s.brands && s.brands.length) ||
               s.min != null || s.max != null || s.sort !== 'default' || s.page > 1);
   }
 
@@ -420,6 +425,8 @@
     // every one of 471 products on every keystroke-free re-render is wasted work.
     var q = parseQuery(state.q);
     function facets(p) {
+      // A rail page (shop.html?rail=offers) lists only that rail's products.
+      if (state.railIds && state.railIds[String(p.id)] !== true) return false;
       if (state.cat && !inCategory(p, state)) return false;
       if (state.min != null && !(p.price >= state.min)) return false;
       if (state.max != null && !(p.price < state.max)) return false;
@@ -606,7 +613,16 @@
   // category first, and is only offered when it exists.
   function sortList(list, sort, ctx) {
     var out = list.slice();
-    if (sort === 'price-asc') out.sort(function (a, b) { return a.price - b.price; });
+    var order = ctx && ctx.order;
+    // On a rail page the default order is the rail's own (offers as staff
+    // ordered them, new arrivals newest first). Stable for unknown ids.
+    if (sort === 'default' && order) {
+      var rank = function (p) { var r = order[String(p.id)]; return r == null ? Infinity : r; };
+      out = out.map(function (p, i) { return { p: p, i: i }; })
+        .sort(function (a, b) { return (rank(a.p) - rank(b.p)) || (a.i - b.i); })
+        .map(function (x) { return x.p; });
+    }
+    else if (sort === 'price-asc') out.sort(function (a, b) { return a.price - b.price; });
     else if (sort === 'price-desc') out.sort(function (a, b) { return b.price - a.price; });
     else if (sort === 'newest') out.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
     else if (sort === 'best') {

@@ -199,8 +199,12 @@ html[dir=ltr] .scrumb i { transform: scaleX(-1); display: inline-block; }
 /* Same size/weight as .shop-h2 — a rail is a section like any other, and two
    heading scales on one page is what made the order look unsettled. */
 .rail__title { margin: 0; font: 900 1.3rem 'Cairo', sans-serif; }
-.rail__more { text-decoration: none; font: 800 .85rem 'Cairo', sans-serif; color:var(--accent-ink); white-space: nowrap; }
-.rail__more:hover { text-decoration: underline; }
+/* "See all": a button, not a footnote. Same teal pill as the section bar. */
+.rail__more { text-decoration: none; font: 800 .9rem/1.2 'Cairo', sans-serif; color:#fff; white-space: nowrap;
+  padding: 8px 18px; border-radius: 999px; background: var(--accent); border: 1px solid var(--accent);
+  align-self: center; transition: transform .15s, box-shadow .2s; }
+.rail__more:hover, .rail__more:focus-visible { color:#fff; transform: translateY(-1px);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 30%, transparent); }
 /* The strip still scrolls — by wheel, trackpad, touch and keyboard — but the
    native scrollbar is gone: a grey OS bar under every rail was the one piece of
    chrome on the page that belonged to no design system. The arrows replace it. */

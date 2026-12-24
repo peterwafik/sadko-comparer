@@ -251,6 +251,15 @@ export function quoteDelivery({ lines = [], governorate, card } = {}) {
     }
   }
 
+  /* SADKO: Cairo, Giza and Alexandria follow Ecwid's 200 + 50 per item, but the
+     whole delivery never goes above EGP 350 (owner, Dec 2026). Crafts keep their own fee. */
+  if (region === 'metro') {
+    const METRO_CAP = 350;
+    const craftTitle = card && card.craft ? card.craft.title : null;
+    const g = out.filter(l => l.cls !== 'craft'), po = perOrder.filter(p => p.title !== craftTitle);
+    let over = g.reduce((n, l) => n + l.fee, 0) + po.reduce((n, p) => n + p.fee, 0) - METRO_CAP;
+    for (const x of [...g].reverse().concat(po)) { if (over <= 0) break; const c = Math.min(x.fee, over); x.fee -= c; over -= c; }
+  }
   const fee = out.reduce((n, l) => n + l.fee, 0) + perOrder.reduce((n, p) => n + p.fee, 0);
   return { quotable: true, fee, lines: out, perOrder, methodName: [...names].join(' + '), notes: [...notes] };
 }

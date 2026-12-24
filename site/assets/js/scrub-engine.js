@@ -344,7 +344,7 @@ function mountScrollWorld(container, config) {
         nobody is ever stuck. Failed downloads retry with backoff regardless. */
   const CLIP_CACHE = 'sadko-clips-v1';
   const LITE_ON = config.lite !== false;
-  const FAST_MBPS = 6;                 // measured below this, the rest of the tour goes light
+  const FAST_MBPS = 1e9;                 // measured below this, the rest of the tour goes light
   const STALL_MS = 15000;              // no bytes for this long releases the gate for that room
   const SKIP_AFTER_MS = 8000;          // the pill offers "skip" after this long at the gate
   const liteOf = u => u.replace(/\.mp4$/i, '-lite.mp4');

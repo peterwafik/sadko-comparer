@@ -382,3 +382,39 @@ test('a real category beside the ad folder is still used', () => {
                             { adFolderIds: ['206876252'] });
   assert.equal(b.href, 'shop.html?cat=206629766');
 });
+
+/* ---------------------- newArrivals (ticket #1, 2026-12-22) ---------------------- */
+
+test('newArrivals is the most recently added products, newest first', () => {
+  const r = deriveRails([
+    P(1, { createdAt: 1700000100 }),
+    P(2, { createdAt: 1700000300 }),
+    P(3, { createdAt: 1700000200 }),
+  ], { categories: TEST_CATS });
+  assert.deepEqual(r.newArrivals.ids, ['2', '3', '1']);
+  assert.equal(r.newArrivals.titleAr, 'توفّر حديثاً');
+  assert.equal(r.newArrivals.titleEn, 'New arrivals');
+});
+
+test('newArrivals skips unbuyable products and those with no creation date', () => {
+  const r = deriveRails([
+    P(1, { createdAt: 1700000500, inStock: false }),
+    P(2, { createdAt: 1700000400, incomplete: true }),
+    P(3, { createdAt: null }),
+    P(4, { createdAt: 1700000100 }),
+  ], { categories: TEST_CATS });
+  assert.deepEqual(r.newArrivals.ids, ['4']);
+});
+
+test('newArrivals is omitted when no product carries a creation date', () => {
+  const r = deriveRails([P(1), P(2)], { categories: TEST_CATS });
+  assert.ok(!('newArrivals' in r));
+});
+
+test('the rails carry their whole list for the "see all" page, new arrivals capped at 48', () => {
+  const many = Array.from({ length: 120 }, (_, i) => P(i + 1, { categoryIds: ['206629522'], createdAt: 1700000000 + i }));
+  const r = deriveRails(many, { categories: TEST_CATS });
+  assert.equal(r.offers.ids.length, 120, 'all 120 offers, not the first 24');
+  assert.equal(r.newArrivals.ids.length, 48);
+  assert.equal(r.newArrivals.ids[0], '120');
+});

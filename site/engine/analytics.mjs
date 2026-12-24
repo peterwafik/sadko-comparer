@@ -22,7 +22,9 @@ import { openDb, storeSpec } from './db.mjs';
 
 /* The funnel, in order. Every event type must be one of these — a bad value can
    never reach the table. `purchase` is written server-side when an order lands. */
-export const EVENT_TYPES = ['view', 'save', 'unsave', 'add_to_cart', 'remove_from_cart', 'checkout_start', 'purchase'];
+/* `visit` is one per browser session, carrying where the visitor came from
+   (source / medium / campaign / landing page); it is not a funnel stage. */
+export const EVENT_TYPES = ['visit', 'view', 'save', 'unsave', 'add_to_cart', 'remove_from_cart', 'checkout_start', 'purchase'];
 // The ordered stages a dashboard funnel walks through (unsave/remove are signals, not stages).
 export const FUNNEL_STAGES = ['view', 'save', 'add_to_cart', 'checkout_start', 'purchase'];
 
@@ -84,6 +86,11 @@ export async function openAnalytics(file) {
     reasonAgg:     db.prepare('SELECT reason, COUNT(*) AS n FROM abandon GROUP BY reason ORDER BY n DESC'),
     countEvents:   db.prepare('SELECT COUNT(*) AS n FROM events'),
     countAband:    db.prepare('SELECT COUNT(*) AS n FROM abandon'),
+    // traffic report: raw rows in a window, folded in memory (volumes are small)
+    visitsSince:   db.prepare(`SELECT at, vid, meta_json FROM events WHERE type = 'visit' AND at > ? ORDER BY at`),
+    buysSince:     db.prepare(`SELECT at, vid, product_id, meta_json FROM events WHERE type = 'purchase' AND at > ? ORDER BY at`),
+    stageSince:    db.prepare(`SELECT substr(at,1,10) AS day, COUNT(DISTINCT COALESCE(vid, 'e' || id)) AS n
+                               FROM events WHERE type = ? AND at > ? GROUP BY day`),
   };
 
   const now = () => new Date().toISOString();
@@ -104,14 +111,19 @@ export async function openAnalytics(file) {
       return { ok: true };
     },
     // Convenience used by the order route: one purchase event per line item, in one batch.
-    async recordPurchase({ vid, userId, items }) {
+    // `ref` (the order number) ties the rows of one order together.
+    async recordPurchase({ vid, userId, items, ref, guest }) {
       const at = now();
       const stmts = [];
       for (const it of (items || [])) {
         if (!it || !it.id) continue;
+        const meta = { qty: it.qty || 1, price: it.price || 0 };
+        if (ref) meta.ref = String(ref).slice(0, 40);
+        if (guest) meta.guest = true;
         stmts.push(q.insert.bind(at, clip(vid, 40), clip(userId, 40), clip(it.id, 40), 'purchase',
-          JSON.stringify({ qty: it.qty || 1, price: it.price || 0 }).slice(0, 500)));
+          JSON.stringify(meta).slice(0, 500)));
       }
+      if (!stmts.length) return { ok: true };
       await db.batch(stmts);
       return { ok: true };
     },
@@ -160,6 +172,67 @@ export async function openAnalytics(file) {
       }));
     },
     async abandonReasons() { return q.reasonAgg.all(); },
+
+    /* ---- read: traffic and sales by day and by source ----
+       Orders are credited to the visitor's latest visit at or before the
+       purchase (last touch). A purchase with no known visit counts as
+       "unknown", never guessed. Revenue is price × qty from the order lines,
+       in EGP, before delivery and coupons. */
+    async traffic(days) {
+      const d = Math.min(365, Math.max(1, Math.round(Number(days) || 30)));
+      const since = new Date(Date.now() - d * 86400000).toISOString();
+      const lookback = new Date(Date.now() - (d + 30) * 86400000).toISOString();
+      const parse = j => { try { return JSON.parse(j || '{}') || {}; } catch { return {}; } };
+      const [visits, buys, views, carts, checkouts] = await Promise.all([
+        q.visitsSince.all(lookback), q.buysSince.all(since),
+        q.stageSince.all('view', since), q.stageSince.all('add_to_cart', since), q.stageSince.all('checkout_start', since)]);
+      const srcKey = m => (m.src || 'direct') + ' / ' + (m.med || 'none');
+      const orderOf = (b, m) => m.ref || ((b.vid || '') + '@' + b.at);
+      const byVid = new Map();                                   // vid -> its visits, oldest first
+      const daily = new Map(), sources = new Map(), landings = new Map(), campaigns = new Map();
+      const row = (map, key, field) => {
+        if (!map.has(key)) map.set(key, { [field]: key, visitors: new Set(), visits: 0, orders: new Set(), revenue: 0 });
+        return map.get(key);
+      };
+      const allVisitors = new Set();
+      for (const v of visits) {
+        const m = parse(v.meta_json);
+        if (v.vid) { if (!byVid.has(v.vid)) byVid.set(v.vid, []); byVid.get(v.vid).push({ at: v.at, m }); }
+        if (v.at <= since) continue;
+        const who = v.vid || ('a' + v.at);
+        allVisitors.add(who);
+        const dr = row(daily, v.at.slice(0, 10), 'day'); dr.visitors.add(who); dr.visits++;
+        const sr = row(sources, srcKey(m), 'source'); sr.visitors.add(who); sr.visits++;
+        if (m.land) landings.set(m.land, (landings.get(m.land) || 0) + 1);
+        if (m.cmp) { const cr = row(campaigns, m.cmp, 'campaign'); cr.visitors.add(who); cr.visits++; }
+      }
+      const allOrders = new Set();
+      for (const b of buys) {
+        const m = parse(b.meta_json), order = orderOf(b, m);
+        const value = (Number(m.price) || 0) * (Number(m.qty) || 1);
+        allOrders.add(order);
+        const dr = row(daily, b.at.slice(0, 10), 'day'); dr.orders.add(order); dr.revenue += value;
+        let src = 'unknown', cmp = null;
+        for (const h of (b.vid && byVid.get(b.vid)) || []) if (h.at <= b.at) { src = srcKey(h.m); cmp = h.m.cmp || null; }
+        const sr = row(sources, src, 'source'); sr.orders.add(order); sr.revenue += value;
+        // the campaign of that same last visit, if its link carried one
+        if (cmp) { const cr = row(campaigns, cmp, 'campaign'); cr.orders.add(order); cr.revenue += value; }
+      }
+      for (const [field, rows] of [['viewers', views], ['carted', carts], ['checkouts', checkouts]])
+        for (const r of rows) row(daily, r.day, 'day')[field] = r.n;
+      const fold = r => ({ ...r, visitors: r.visitors.size, orders: r.orders.size, revenue: Math.round(r.revenue) });
+      const dailyRows = [...daily.values()].map(fold).sort((a, b) => (a.day < b.day ? -1 : 1));
+      const sourceRows = [...sources.values()].map(fold).sort((a, b) => b.visitors - a.visitors || b.orders - a.orders);
+      const sum = k => dailyRows.reduce((n, r) => n + (r[k] || 0), 0);
+      const top = m => [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([key, visits]) => ({ key, visits }));
+      return {
+        days: d, since,
+        totals: { visitors: allVisitors.size, visits: sum('visits'), viewers: sum('viewers'), carted: sum('carted'),
+                  checkouts: sum('checkouts'), orders: allOrders.size, revenue: sum('revenue') },
+        daily: dailyRows, sources: sourceRows, landings: top(landings),
+        campaigns: [...campaigns.values()].map(fold).sort((a, b) => b.orders - a.orders || b.visitors - a.visitors).slice(0, 20),
+      };
+    },
 
     async stats() {
       const [e, a] = await Promise.all([q.countEvents.get(), q.countAband.get()]);

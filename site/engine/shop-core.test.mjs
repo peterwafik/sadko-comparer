@@ -10,7 +10,7 @@ const core = require('../assets/js/shop-core.js');
 
 test('parseState returns defaults for an empty query string', () => {
   const s = core.parseState('');
-  assert.deepEqual(s, { cat: '', q: '', brands: [], min: null, max: null, sort: 'default', page: 1, all: false });
+  assert.deepEqual(s, { cat: '', q: '', brands: [], min: null, max: null, sort: 'default', page: 1, all: false, rail: '' });
 });
 
 test('parseState reads every recognised parameter', () => {
@@ -623,4 +623,39 @@ test('suggestions are capped and never duplicated', () => {
   assert.ok(r.length <= 5);
   const seen = new Set(r.map(s => s.kind + '|' + s.label));
   assert.equal(seen.size, r.length);
+});
+
+/* ---- "see all" pages for the shop's rails (2026-12-22) ---- */
+test('a known rail is read from the URL, an unknown one is ignored', () => {
+  assert.equal(core.parseState('?rail=newArrivals').rail, 'newArrivals');
+  assert.equal(core.parseState('?rail=offers').rail, 'offers');
+  assert.equal(core.parseState('?rail=nope').rail, '');
+});
+
+test('a rail page is a browse page and keeps its rail through every filter', () => {
+  const s = core.parseState('?rail=offers');
+  assert.equal(core.isBrowse(s), true);
+  const round = core.parseState(core.stateToSearch(Object.assign({}, s, { cat: '38003882', brands: ['lg'], sort: 'price-asc', page: 2 })));
+  assert.equal(round.rail, 'offers');
+  assert.equal(round.cat, '38003882');
+  assert.equal(round.sort, 'price-asc');
+});
+
+test('a rail page lists only that rail\'s products, and the other facets still narrow it', () => {
+  const list = [
+    { id: '1', title: 'a', price: 100, categoryId: '5' },
+    { id: '2', title: 'b', price: 200, categoryId: '6' },
+    { id: '3', title: 'c', price: 300, categoryId: '5' },
+  ];
+  const base = core.parseState('?rail=offers');
+  base.railIds = { '1': true, '3': true };
+  assert.deepEqual(core.filter(list, base, () => ({})).map(p => p.id), ['1', '3']);
+  assert.deepEqual(core.filter(list, Object.assign({}, base, { min: 200 }), () => ({})).map(p => p.id), ['3']);
+});
+
+test('default sort on a rail page keeps the rail\'s own order', () => {
+  const list = [{ id: '1', price: 1 }, { id: '2', price: 2 }, { id: '3', price: 3 }];
+  const out = core.sortList(list, 'default', { order: { '3': 0, '1': 1, '2': 2 } });
+  assert.deepEqual(out.map(p => p.id), ['3', '1', '2']);
+  assert.deepEqual(core.sortList(list, 'price-desc', { order: { '1': 0 } }).map(p => p.id), ['3', '2', '1']);
 });

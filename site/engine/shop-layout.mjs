@@ -11,19 +11,19 @@
    Pure: validation and ordering only.
    ========================================================================== */
 
-export const SECTION_KEYS = ['brands', 'offers', 'adWide', 'categories', 'featured', 'bestSellers'];
+export const SECTION_KEYS = ['brands', 'offers', 'newArrivals', 'adWide', 'categories', 'featured', 'bestSellers'];
 /* Sections with a heading the admin may rename. The ad block has none.
    The square ad tiles (adGrid) were removed at the owner's request; a saved
    layout that still names them is cleaned of the key by cleanLayout(). */
-const TITLED = ['brands', 'offers', 'categories', 'featured', 'bestSellers'];
-const RAILS = ['offers', 'featured', 'bestSellers'];
+const TITLED = ['brands', 'offers', 'newArrivals', 'categories', 'featured', 'bestSellers'];
+const RAILS = ['offers', 'newArrivals', 'featured', 'bestSellers'];
 const PINNABLE = ['offers', 'bestSellers'];
 
 export function defaultLayout() {
   return {
     sections: SECTION_KEYS.map(key => ({ key, on: true })),
     titles: {},
-    limits: { offers: 8, featured: 8, bestSellers: 8 },
+    limits: { offers: 8, newArrivals: 8, featured: 8, bestSellers: 8 },
     brands: { mode: 'auto', max: 12, pick: [], logos: {}, names: {} },
     categories: { mode: 'auto', pick: [] },
     order: { offers: [], bestSellers: [] },
@@ -58,7 +58,19 @@ export function cleanLayout(input) {
       if (!SECTION_KEYS.includes(k) || seen.has(k)) continue;
       seen.add(k); out.push({ key: k, on: s.on !== false });
     }
-    for (const k of SECTION_KEYS) if (!seen.has(k)) out.push({ key: k, on: true });
+    /* A section added to the site after this layout was saved goes in right
+       after the section it follows by default, not at the bottom of the page. */
+    SECTION_KEYS.forEach((k, i) => {
+      if (seen.has(k)) return;
+      let at = out.length;
+      for (let j = i - 1; j >= 0; j--) {
+        const p = out.findIndex(s => s.key === SECTION_KEYS[j]);
+        if (p >= 0) { at = p + 1; break; }
+      }
+      if (i === 0) at = 0;
+      out.splice(at, 0, { key: k, on: true });
+      seen.add(k);
+    });
     d.sections = out;
   }
   const titles = obj(i.titles) || {};

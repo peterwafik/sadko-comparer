@@ -400,6 +400,10 @@ function mountGuide(container, api, sections) {
   const startTour = () => {
     if (seen || params.has('spots')) return;
     try { localStorage.setItem(COACH_KEY, '1'); } catch (e) {}   // tour replaces the toast
+    /* Seen as soon as it is shown, not only when closed: a visitor who
+       reloads, taps a marker or leaves mid-tour must not get it again.
+       The help button still opens it on demand. */
+    try { localStorage.setItem(GUIDE_KEY, '1'); } catch (e) {}
     setTimeout(openTour, 900);
   };
   /* The first-visit welcome card ("home or shop?") was removed 2026-11-18: the

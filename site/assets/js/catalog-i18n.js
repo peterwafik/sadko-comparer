@@ -152,6 +152,7 @@
 
   const DICT = {};
   for (const k of Object.keys(RAW)) DICT[k.split(/\s+/).map(norm).join(' ')] = RAW[k];
+  for (const [k, v, force] of [['غسالة أطباق', 'Dishwasher', 1], ['غسالة اطباق', 'Dishwasher', 1], ['غسالات أطباق', 'Dishwashers', 1], ['برامج', 'Programs'], ['برنامج', 'Program'], ['موتور', 'Motor']]) { const key = k.split(/\s+/).map(norm).join(' '); if (force || DICT[key] === undefined) DICT[key] = v; }
 
   const BRAND_EN = new Set(['Fresh', 'Tornado', 'Kiriazi', 'Sokany', 'Mienta', 'Midea', 'Toshiba',
     'Sharp', 'Haier', 'Pluto', 'Beko', 'Panasonic', 'Samsung', 'Zanussi', 'Carrier', 'Ariston',
@@ -165,7 +166,7 @@
 
   function translate(text) {
     let t = String(text || '').replace(/&nbsp;| /g, ' ');
-    t = digits(t).replace(/ـ+/g, ' - ').replace(/ب\s*\/\s*س/g, 'Cold/Hot')
+    t = digits(t).replace(/ـ+/g, ' - ').replace(/ب\s*\/\s*س/g, 'Cold/Hot').replace(/(\d+)\s*فرد/g, '$1 Place Settings')
       // detach punctuation/digits glued to Arabic words so dictionary keys match
       .replace(/([؀-ۿ])([\/\-+,()«»:;.*–—])/g, '$1 $2 ')
       .replace(/([\/\-+,()«»:;.*–—])([؀-ۿ])/g, ' $1 $2')
@@ -194,12 +195,14 @@
 
   function translateTitle(text) {
     let t = translate(text);
+    t = t.split(' ').filter(w => !AR.test(w)).join(' ').replace(/(\s*,\s*){2,}/g, ', ').replace(/\(\s*\)/g, '')
+      .replace(/\s+([,)])/g, '$1').replace(/^[\s,\-–]+|[\s,\-–]+$/g, '').replace(/\s{2,}/g, ' ');
     // English convention: brand leads — "Water Heater Kiriazi Gas" → "Kiriazi Water Heater Gas"
     for (const b of BRAND_EN) {
-      const re = new RegExp('(^|\\s)' + b.replace(/\s/g, '\\s') + '(\\s|$)');
+      const re = new RegExp('(^|\\s)' + b.replace(/\s/g, '\\s') + '(?=[\\s,]|$)');
       const m = t.match(re);
       if (m && m.index > 0) {
-        t = (b + ' ' + t.replace(re, '$1').replace(/\s{2,}/g, ' ')).trim();
+        t = (b + ' ' + t.replace(re, '$1').replace(/\s{2,}/g, ' ')).trim().replace(/\s+,/g, ',');
         break;
       }
     }

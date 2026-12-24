@@ -11,7 +11,7 @@
     group: 'top', icon: 'dash', label: ['لوحة المتابعة', 'Dashboard'], perm: 'any',
     sub: ['نظرة سريعة على المتجر والموقع.', 'The shop and the website at a glance.'],
     async render(el, ctx) {
-      const [o, e] = await Promise.all([A.api('GET', 'overview'), A.api('GET', 'ecwid')]);
+      const [o, e, al] = await Promise.all([A.api('GET', 'overview'), A.api('GET', 'ecwid'), A.can('products', false) ? A.api('GET', 'analytics/alerts') : null]);
       if (ctx.stale()) return;
       if (!o.ok) { el.innerHTML = '<div class="note note--bad">' + esc(o.message || 'error') + '</div>'; return; }
       /* Each part is null when this admin may not view its section. */
@@ -19,7 +19,8 @@
       const tile = (href, k, v, s, cls) => '<a class="tile ' + (cls || '') + '" href="' + href + '"><div class="k">' + esc(k) + '</div><div class="v">' + v + '</div>' + (s ? '<div class="s">' + s + '</div>' : '') + '</a>';
       const f = o.funnel || [];
       const stage = k => { const r = (f || []).find(x => x.stage === k); return r ? r.people : 0; };
-      el.innerHTML =
+      if (al && al.ok) A.setBadge('dashboard', (al.alerts || []).length);
+      el.innerHTML = alertBox(al) +
         (o.ecwidConnected ? '' : '<div class="note note--bad" style="margin-bottom:14px">' + t('إكويد غير متصل، فصفحات المتجر لن تعمل.', 'Ecwid is not connected, so the store pages will not work.') + '</div>') +
         (o.orders && o.orders.parked ? '<div class="note note--bad" style="margin-bottom:14px"><b>' + A.num(o.orders.parked) + '</b> ' +
           t('طلب لم يصل إلى إكويد بعد عدة محاولات. ', 'orders could not reach Ecwid after several tries. ') + '<a href="#/orders">' + t('افتح الطلبات', 'Open orders') + '</a></div>' : '') +
@@ -48,6 +49,16 @@
       };
     },
   });
+  /* What needs someone now (engine/alerts.mjs). Checked again on every visit. */
+  function alertBox(al) {
+    if (!al || !al.ok || !al.available) return '';
+    const two = v => esc(t(v[0], v[1]));
+    return '<div class="card" id="alerts" style="margin-bottom:14px"><h2>' + t('تنبيهات', 'Alerts') + (al.alerts.length ? '' : ' <span class="chip chip--ok">' + t('كل شىء على ما يرام', 'All good') + '</span>') + '</h2>' +
+      (al.alerts.length ? al.alerts.map(a => '<div class="note ' + (a.level === 'bad' ? 'note--bad' : 'note--warn') + '" style="margin-top:8px"><b>' + two(a.title) + '</b><div class="small">' + two(a.text) + '</div>' +
+        (a.items ? '<ul class="small" style="margin:4px 0 0;padding-inline-start:18px">' + a.items.map(i => '<li>' + esc(i.title) + ' <span class="muted">(' + A.num(i.people) + t(' شخص', ' people') + ')</span></li>').join('') + '</ul>' : '') +
+        (a.href && a.href !== '#/dashboard' && (a.href !== '#/orders' || A.can('orders', false)) ? '<a class="small" href="' + esc(a.href) + '">' + t('افتح', 'Open') + '</a>' : '') + '</div>').join('')
+        : '<p class="small muted">' + t('نراقب: توقف الطلبات، أخطاء إتمام الطلب، المنتجات المطلوبة التى نفدت، والاتصال بإكويد.', 'Watching for: orders stopping, checkout errors, popular products out of stock, and the link to Ecwid.') + '</p>') + '</div>';
+  }
   function ecwidBox(e) {
     if (!e || !e.ok || !e.ecwid) return '<p class="muted">' + t('غير متاح.', 'Not available.') + '</p>';
     const d = e.ecwid;

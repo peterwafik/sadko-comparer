@@ -26,6 +26,13 @@
 (function () {
   'use strict';
   if (window.skTags) return;
+  /* The admin portal shows this page in a frame under a heat map (?skheat=1):
+     the team looking at it is not a visitor, so nothing is counted. */
+  if (window.top && window.top !== window && /[?&]skheat=1/.test(location.search || '')) {
+    window.skTags = { preview: true, openConsent: function () {}, consent: function () { return null; } };
+    window.skEvQ = { push: function () {} };
+    return;
+  }
   var CONSENT_KEY = 'sadko-consent';           // 'granted' | 'denied'
   var VID_KEY = 'sadko-vid';                    // shared with track.js
   var VISIT_KEY = 'sadko-visit-sent';           // sessionStorage: one visit per session
@@ -37,7 +44,7 @@
   function t(ar, en) { return EN() ? en : ar; }
   function vid() {
     var v = ls(VID_KEY);
-    if (!v) { v = 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); ls(VID_KEY, v); }
+    if (!v) { ss('sadko-new', '1'); v = 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); ls(VID_KEY, v); }
     return v;
   }
 
@@ -207,15 +214,102 @@
     var a = e.target && e.target.closest && e.target.closest('a[href]');
     if (!a) return;
     var href = a.getAttribute('href') || '';
+    if (/^tel:/i.test(href)) act('phone');
+    else if (/wa\.me|whatsapp\.com/i.test(href) && !/[?&]text=https?%3A/i.test(href)) act('whatsapp');
     if (/^tel:/i.test(href)) ga('contact', { method: 'phone', number: href.slice(4).replace(/\s+/g, '') });
     else if (/wa\.me|whatsapp\.com/i.test(href) && !/[?&]text=https?%3A/i.test(href)) ga('contact', { method: 'whatsapp' });
     else if (/facebook\.com\/sharer|twitter\.com\/intent|linkedin\.com\/sharing|wa\.me\/\?text=/i.test(href)) ga('share', { method: (href.match(/facebook|twitter|linkedin|wa\.me/i) || ['other'])[0].toLowerCase(), item_id: location.pathname });
     else if (/(facebook|instagram|youtube|tiktok)\.com\//i.test(href)) ga('social_click', { network: (href.match(/facebook|instagram|youtube|tiktok/i) || [''])[0].toLowerCase() });
   }, true);
 
-  function searchEvent() {
-    var q = new URLSearchParams(location.search).get('q');
-    if (q && /\/shop(\.html)?$/.test(location.pathname)) ga('search', { search_term: q.slice(0, 100) });
+  /* A search, once its results are known: from the shop page, or from the search
+     box when it found nothing (`typing`: the visitor paused on a word with no hit). */
+  on('search', function (d) {
+    var q = String(d.q || '').trim(); if (!q) return;
+    if (!d.typing) ga('search', { search_term: q.slice(0, 100) });
+    if (ss('sadko-last-q') === q) return;                    // a reload is not a second search
+    ss('sadko-last-q', q); act('search', q);
+    if (!d.found) act('search0', q);
+  });
+  on('save', function (p) { if (p.id) beacon('save', p.id); });
+  on('unsave', function (p) { if (p.id) beacon('unsave', p.id); });
+
+  /* ---- page behaviour for the admin's own reports and heat maps (/api/heat) ----
+     Which page, how long, how far down, and which ELEMENT was clicked and where
+     inside it. No visitor number goes with a click, no text is read, and personal
+     pages send no clicks. A visitor who declined is counted as a page view only. */
+  var PRIVATE = /^\/(cart|checkout|account|orders|saved)(\.html)?$/;
+  var PV = Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+  var clicks = [], acts = [], depth = 0, secs = 0, lastMove = Date.now(), lastTap = null, sentAt = 0, tapTimer = 0;
+  function sid() { var s = ss('sadko-sid'); if (!s) { s = 's' + Math.random().toString(36).slice(2, 12); ss('sadko-sid', s); } return s; }
+  function act(kind, value) { acts.push({ k: kind, v: value }); later(); }
+  function measureDepth() {
+    var h = document.documentElement && document.documentElement.scrollHeight;
+    if (h) depth = Math.max(depth, Math.min(100, Math.round(((window.scrollY || 0) + window.innerHeight) / h * 100)));
+  }
+  function pathTo(el, stop) {
+    var parts = [];
+    for (var n = el; n && n !== stop && n.nodeType === 1 && parts.length < 7; n = n.parentElement) {
+      var tag = n.tagName.toLowerCase(), i = 1;
+      if (tag === 'html' || tag === 'body') { parts.unshift(tag); break; }
+      for (var p = n.previousElementSibling; p; p = p.previousElementSibling) if (p.tagName === n.tagName) i++;
+      parts.unshift(tag + ':nth-of-type(' + i + ')');
+    }
+    return parts.join(' > ');
+  }
+  function selectorOf(el) {
+    var ok = function (id) { return id && /^[a-z][\w-]{0,40}$/i.test(id) && !/\d{3}/.test(id); };
+    if (ok(el.id)) return '#' + el.id;
+    var box = el.parentElement;
+    while (box && !ok(box.id) && !/^(HEADER|NAV|FOOTER|MAIN|BODY|HTML)$/.test(box.tagName)) box = box.parentElement;
+    var root = !box ? '' : ok(box.id) ? '#' + box.id : box.tagName.toLowerCase();
+    var href = el.tagName === 'A' && el.getAttribute('href');
+    if (href && href.length < 140 && !/["\\<>{}]/.test(href)) return (root ? root + ' ' : '') + 'a[href="' + href + '"]';
+    var path = pathTo(el, box);
+    return !root ? path : /^(html|body)/.test(path) ? path : root + ' > ' + path;
+  }
+  function onClick(e) {
+    lastMove = Date.now();
+    if (consentState() === 'denied' || PRIVATE.test(location.pathname)) return;
+    if (!e.isTrusted || (!e.detail && !e.clientX && !e.clientY)) return;       // keyboard or script
+    var t0 = e.target; if (!t0 || !t0.closest || t0.closest('#skConsent, .gd-tour')) return;
+    var el = t0.closest('a,button,input,select,textarea,label,summary,[role=button]') || t0;
+    var r = el.getBoundingClientRect(); if (!r.width || !r.height) return;
+    var sel = selectorOf(el); if (!sel || sel.length > 240) return;
+    var now = Date.now(), near = lastTap && now - lastTap.at < 1000 && Math.abs(lastTap.x - e.clientX) < 30 && Math.abs(lastTap.y - e.clientY) < 30;
+    var n = near ? lastTap.n + 1 : 1;
+    lastTap = { at: now, x: e.clientX, y: e.clientY, n: n };
+    var per = function (v, a, len) { return Math.max(0, Math.min(1000, Math.round((v - a) / len * 1000))); };
+    clicks.push({ s: sel, x: per(e.clientX, r.left, r.width), y: per(e.clientY, r.top, r.height), r: n === 3 ? 1 : 0 });
+    if (clicks.length >= 20) sendPage(); else later();
+  }
+  function later() { if (!tapTimer) tapTimer = setTimeout(function () { tapTimer = 0; sendPage(); }, 8000); }
+  function sendPage() {
+    var no = consentState() === 'denied', w = window.innerWidth;
+    var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    var body = { id: PV, page: location.pathname, dev: w <= 860 ? 'phone' : coarse ? 'tablet' : 'desktop' };
+    // declined: the page was opened, and nothing else (what the privacy page promises)
+    if (no) { clicks.length = 0; acts.length = 0; }
+    else { measureDepth(); body.vid = vid(); body.sid = sid(); body.fresh = ss('sadko-new') ? 1 : 0; body.depth = depth; body.secs = secs; if (clicks.length) body.clicks = clicks.splice(0, 40); }
+    if (acts.length) body.acts = acts.splice(0, 10);
+    sentAt = Date.now();
+    var json = JSON.stringify(body);
+    try { if (navigator.sendBeacon && navigator.sendBeacon('/api/heat', new Blob([json], { type: 'application/json' }))) return; } catch (e) {}
+    try { fetch('/api/heat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: json, keepalive: true, credentials: 'same-origin' }); } catch (e) {}
+  }
+  function watchPage() {
+    if (!window.addEventListener || !window.setInterval) return;
+    document.addEventListener('click', onClick, true);
+    ['scroll', 'keydown', 'pointermove', 'touchstart'].forEach(function (n) { window.addEventListener(n, function () { lastMove = Date.now(); if (n === 'scroll') measureDepth(); }, { passive: true }); });
+    // seconds actually spent: page on screen, and something done in the last 30 s
+    setInterval(function () {
+      if (document.visibilityState !== 'visible' || Date.now() - lastMove > 30000) return;
+      secs++;
+      if (Date.now() - sentAt > 60000) sendPage();                             // keeps "on the site now" true
+    }, 1000);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') sendPage(); });
+    window.addEventListener('pagehide', sendPage);
+    setTimeout(sendPage, 1500);
   }
 
   /* ---- boot ---- */
@@ -236,6 +330,7 @@
   };
 
   visit();
+  watchPage();
   /* Replay what the page queued before this file ran, then take new ones live. */
   var early = Array.isArray(window.skEvQ) ? window.skEvQ : [];
   window.skEvQ = { push: function () { for (var i = 0; i < arguments.length; i++) handle(arguments[i]); } };
@@ -246,7 +341,6 @@
       CLARITY = cfg.clarity || null;
       if (cfg.ga4) startGA(cfg.ga4);
       startClarity();
-      searchEvent();
       flush();
       if ((cfg.ga4 || cfg.clarity) && !consentState()) {
         if (document.body) showConsent(); else document.addEventListener('DOMContentLoaded', showConsent);

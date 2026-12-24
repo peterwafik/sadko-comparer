@@ -135,9 +135,11 @@ function mountHotspots(container, api, sections) {
   let glideId = 0;
   ['wheel', 'touchstart', 'mousedown'].forEach(ev =>
     window.addEventListener(ev, () => { glideId++; }, { passive: true }));
-  function glideTo(top) {
+  function glideTo(top, si) {
     glideId++;
     const start = window.scrollY || window.pageYOffset, dist = top - start;
+    // The camera move there is still downloading: go straight to the room.
+    if (api.canFly && !api.canFly(start, top)) { api.cutTo(top, si); return; }
     if (reduce || Math.abs(dist) < 2) { window.scrollTo(0, top); return; }
     const dur = Math.min(1600, 500 + Math.abs(dist) * 0.25);
     const t0 = performance.now(), id = glideId;
@@ -158,7 +160,7 @@ function mountHotspots(container, api, sections) {
     layer.classList.add('hs-layer--showcase');
     groups.forEach(gr => gr && gr.el.classList.toggle('hs-group--showcase', gr.si === si));
     place();
-    glideTo(seg.start + (seg.end - seg.start) * s.showcase);
+    glideTo(seg.start + (seg.end - seg.start) * s.showcase, si);
     dismissCoach();
   }
   function exitShowcase() {
@@ -188,6 +190,7 @@ function mountHotspots(container, api, sections) {
     try { localStorage.setItem(COACH_KEY, '1'); } catch (e) {}
   }
   function showCoach() {
+    if (/[?&]skheat=1/.test(location.search)) return;   // framed under a heat map in the admin
     try { if (localStorage.getItem(COACH_KEY)) return; } catch (e) {}
     coach = document.createElement('div');
     coach.className = 'hs-coach';

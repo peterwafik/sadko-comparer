@@ -61,6 +61,10 @@ import { verifyIdToken, enabledProviders, authMode } from './engine/oidc.mjs';
 import { openCatalogAdmin } from './engine/catalog-admin.mjs';
 import { openAdminTickets, viewerRole, allowedActions } from './engine/admin-tickets.mjs';
 import { openAnalytics, EVENT_TYPES, FUNNEL_STAGES } from './engine/analytics.mjs';
+import { openBehaviour } from './engine/behaviour.mjs';
+import { openAlerts } from './engine/alerts.mjs';
+import { productInsights } from './engine/insights.mjs';
+import { googleInsights } from './engine/google-insights.mjs';
 import { marketingTags } from './engine/marketing-tags.mjs';
 /* Ecwid — design: docs/superpowers/specs/2026-09-15-ecwid-integration-design.md
    plus revision 2 (2026-09-21). Everything is behind SADKO_ECWID; with the flag
@@ -1809,12 +1813,15 @@ export function ready() {
       open('accounts', () => openAccounts(path.join(ROOT, 'data', 'accounts.json'))),
       open('catalog-admin', () => openCatalogAdmin(path.join(ROOT, 'data', 'catalog-admin.db'))),
       open('analytics', () => openAnalytics(path.join(ROOT, 'data', 'analytics.db'))),
+      /* Page behaviour and heat maps: their own tables in the analytics file. */
       /* Needs SADKO_ADMIN_SECRET; without it the control room stays shut
          (and /healthz names why) while the shop runs normally. */
       open('admin-auth', () => openAdminAuth(path.join(ROOT, 'data', 'admin-auth.db'))),
       /* Admins' requests to the developer (the owner): docs/superpowers/specs/2026-11-24-admin-tickets-design.md */
       open('admin-tickets', () => openAdminTickets(path.join(ROOT, 'data', 'admin-tickets.db'))),
     ]);
+    if (ANALYTICS) BEHAVIOUR = await open('behaviour', () => openBehaviour(ANALYTICS.raw));
+    if (ANALYTICS) ALERTS = await open('alerts', () => openAlerts(ANALYTICS.raw));
     /* Ad folders set up from the admin portal (the env still wins). */
     await loadAdFolderSettings();
   })();
@@ -1985,6 +1992,8 @@ async function contentText(name) {
 
 let ANALYTICS = null;
 function analytics() { return ANALYTICS || false; }
+let BEHAVIOUR = false, ALERTS = false;
+const GOOGLE = googleInsights(process.env);
 
 /* The STATIC seed catalogue: the July scrape, cached in memory and re-read only
    when the file's mtime changes. Once Ecwid is on and mirrored this is only a
@@ -2043,7 +2052,8 @@ const SECURITY_HEADERS = {
     // camera flight is blocked and every scene falls back to its still.
     "media-src 'self' blob:",
     "connect-src 'self' https://accounts.google.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://*.clarity.ms https://c.bing.com",
-    "frame-src https://accounts.google.com",
+    // 'self': the admin portal frames a site page under its heat map
+    "frame-src 'self' https://accounts.google.com",
   ].join('; '),
 };
 function applySecurityHeaders(res, secure) {
@@ -2558,6 +2568,38 @@ function guestRateOk(ip) {
   return true;
 }
 
+/* ---- alerts and product insight (engine/alerts.mjs, engine/insights.mjs) ---- */
+/* Every product with its stock, hidden ones too; the public catalogue when Ecwid is off. */
+async function insightCatalogue() {
+  const st = ecwidStore();
+  const all = st ? (await st.allProducts()).filter(p => !isAdProduct(p)) : [];
+  return all.length ? all : await baseCatalog();
+}
+async function currentAlerts() {
+  const st = ecwidStore(); let store = null;
+  if (st) {
+    /* The error is wiped by the next good sync, so it is worth an alert only
+       once nothing has synced for half an hour. */
+    const d = ecwidSource().describe(), synced = Date.parse((d.lastSync && d.lastSync.at) || '') || 0, e = d.lastError;
+    store = { parked: (await st.failedPushes()).length,
+              failing: e && Date.now() - synced > 30 * 60 * 1000 ? String(e.message || e).replace(/[:\s]+$/, '').slice(0, 120) : null };
+  }
+  return ALERTS.check({ catalogue: await insightCatalogue(), store });
+}
+/* E-mails each new alert once. Off until SADKO_ALERT_TO names who gets them
+   (and the site's mail account, SADKO_SMTP_*, is set). */
+async function mailAlerts() {
+  const E = process.env, to = String(E.SADKO_ALERT_TO || '').split(',').map(x => x.trim()).filter(Boolean);
+  if (!ALERTS || !to.length || !E.SADKO_SMTP_HOST || !E.SADKO_SMTP_USER || !E.SADKO_SMTP_PASS) return;
+  const fresh = await ALERTS.fresh(await currentAlerts());
+  if (!fresh.length) return;
+  const text = fresh.map(a => a.title[0] + '\n' + a.text[0] + (a.items || []).map(i => '\n- ' + i.title).join('') + '\n\n' + a.title[1] + '\n' + a.text[1]).join('\n\n----\n\n');
+  const from = E.SADKO_MAIL_FROM || E.SADKO_SMTP_USER;
+  await smtpSend({ host: E.SADKO_SMTP_HOST, port: E.SADKO_SMTP_PORT, user: E.SADKO_SMTP_USER, pass: E.SADKO_SMTP_PASS, from, to,
+    data: mailData(from, to, 'SADKO: ' + fresh[0].title[1] + (fresh.length > 1 ? ' (+' + (fresh.length - 1) + ')' : ''), text + '\n\nhttps://sadko-group.com/admin') });
+  await ALERTS.markSent(fresh);                                   // after sending, so a failed e-mail is tried again
+}
+
 /* A purchase event is written server-side, never accepted from a browser, so
    it cannot be faked. A guest has no user id — only the anonymous funnel. */
 async function trackPurchase(order, vid) {
@@ -2707,6 +2749,8 @@ export async function maintenance({ full = true } = {}) {
   if (db) await step('sweep', () => db.sweep());
   const an = analytics();
   if (an && an.prune) await step('analyticsPruned', () => an.prune());
+  if (BEHAVIOUR) await step('behaviourPruned', () => BEHAVIOUR.prune());
+  if (ALERTS) await step('alertsPruned', () => ALERTS.prune());
   if (BG.size) await Promise.allSettled([...BG]);
   return out;
 }
@@ -2912,13 +2956,16 @@ export async function handle(req, res) {
   const secure = isSecure(req);
   applySecurityHeaders(res, secure);
 
-  const json = (code, obj) => { res.statusCode = code;
+  const json = (code, obj) => { res.statusCode = code; if (code >= 400 && obj) res.skError = obj.error;
     res.setHeader('content-type', 'application/json; charset=utf-8');
     // The comparison endpoints are public data and stay open; anything that
     // touches an account must NOT be readable cross-origin, so no ACAO there.
     if (!u.pathname.startsWith('/api/auth') && !u.pathname.startsWith('/api/orders'))
       res.setHeader('access-control-allow-origin', '*');
     res.end(JSON.stringify(obj)); };
+  /* An order the site refused: only the error code is kept, for the admin's alerts. */
+  if (req.method === 'POST' && (u.pathname === '/api/orders' || u.pathname === '/api/orders/guest'))
+    res.on('finish', () => { if (ALERTS && res.statusCode >= 400) ALERTS.problem(res.statusCode, res.skError).catch(() => {}); });
 
   /* Clean addresses: no page path ends in ".html" (vercel.json cleanUrls does
      the same for the static pages; category pages come through here). An old
@@ -2957,7 +3004,12 @@ export async function handle(req, res) {
      carrier IP) browsing a few pages quickly lost the ads, the rails or the
      catalogue for a minute. Writes, logins and the admin keep their limits. */
   const publicFeed = (req.method === 'GET' || req.method === 'HEAD') && /^\/data\/[a-z]+\.json$/.test(u.pathname);
-  if (!publicFeed && rateLimited(clientIp(req))) {
+  /* Nor are the site's own static files. One home page asks for dozens, and the
+     reverse proxy forwards /assets/ without the visitor's address, so every
+     visitor shares a single allowance and a busy minute would lose pictures and
+     scripts for everybody (found 2026-12-24). */
+  const staticFile = (req.method === 'GET' || req.method === 'HEAD') && u.pathname.startsWith('/assets/');
+  if (!publicFeed && !staticFile && rateLimited(clientIp(req))) {
     res.statusCode = 429;
     res.setHeader('retry-after', '60');
     return json(429, { error: 'rate-limited', message: 'طلبات كثيرة جداً. انتظر دقيقة. / Too many requests. Please wait a minute.' });
@@ -3002,6 +3054,15 @@ export async function handle(req, res) {
       const me = await currentUser(req);
       await an.record({ vid: b.vid, userId: me ? me.id : null, productId: b.productId, type, meta: b.meta });
       return json(200, { ok: true });
+    } catch (e) { return json(400, { error: 'bad-request' }); }
+  }
+  /* Page behaviour for the admin's own reports and heat maps: engine/behaviour.mjs
+     checks every field, and nothing personal is accepted. */
+  if (u.pathname === '/api/heat' && req.method === 'POST') {
+    if (!BEHAVIOUR) return json(200, { ok: false });
+    try {
+      const r = await BEHAVIOUR.record(await readJson(req, 16000), req.headers['user-agent']);
+      return json(r.error ? 400 : 200, r);
     } catch (e) { return json(400, { error: 'bad-request' }); }
   }
   /* The 20-minute "still thinking about these?" prompt reports back here when a
@@ -4248,8 +4309,32 @@ export async function handle(req, res) {
       if (rest === 'analytics/traffic' && req.method === 'GET') {
         const an = analytics();
         if (!an) return json(200, { available: false });
-        return json(200, Object.assign({ available: true, tags: marketingTags(process.env) },
-          await an.traffic(u.searchParams.get('days'))));
+        const days = u.searchParams.get('days');
+        const [traffic, behaviour, google] = await Promise.all([an.traffic(days), BEHAVIOUR ? BEHAVIOUR.report(days) : null, GOOGLE.report(days)]);
+        /* The Google and Microsoft tools open only with the owner's own logins,
+           so nobody else is told about them. */
+        return json(200, Object.assign({ available: true, behaviour, google }, me.owner ? { tags: marketingTags(process.env) } : {}, traffic));
+      }
+      // the "Products & lost sales" page
+      if (rest === 'analytics/products' && req.method === 'GET') {
+        const an = analytics();
+        if (!an) return json(200, { available: false });
+        const days = u.searchParams.get('days');
+        const [raw, catalogue, searches] = await Promise.all([an.products(days), insightCatalogue(), BEHAVIOUR ? BEHAVIOUR.noResults(days) : null]);
+        return json(200, Object.assign({ available: true, searches }, productInsights(raw, catalogue)));
+      }
+      if (rest === 'analytics/alerts' && req.method === 'GET')
+        return json(200, ALERTS ? { available: true, alerts: await currentAlerts() } : { available: false, alerts: [] });
+      // heat maps (the "Heat maps" page): which pages have clicks, then one page's map
+      if (rest === 'analytics/heat' && req.method === 'GET') {
+        if (!BEHAVIOUR) return json(200, { available: false });
+        const days = u.searchParams.get('days'), page = u.searchParams.get('page');
+        if (!page) {
+          const top = analytics() ? (await analytics().topProducts('view', 1))[0] : null;
+          return json(200, { available: true, pages: await BEHAVIOUR.heatPages(days), product: top ? top.id : null });
+        }
+        const r = await BEHAVIOUR.heat(page, u.searchParams.get('dev') || 'desktop', days);
+        return json(r.error ? 400 : 200, Object.assign({ available: true }, r));
       }
       // per-product funnel, used by the product editor / list drill-down
       if (seg[0] === 'analytics' && seg[1] === 'product' && seg[2] && req.method === 'GET') {
@@ -5183,6 +5268,7 @@ SERVER = HTTP_SERVER.listen(PORT, async () => {
   } else if (ECWID_ON) {
     console.log('Ecwid flag is on but no token is configured — serving the seed catalogue');
   }
+  if (process.env.SADKO_ALERT_TO) setInterval(() => { mailAlerts().catch(e => console.warn('[alerts] e-mail failed:', e && e.message)); }, 10 * 60 * 1000).unref();
   setInterval(() => { const db = accounts(); if (db) db.sweep().catch(() => {}); }, 10 * 60 * 1000).unref();
 });
 

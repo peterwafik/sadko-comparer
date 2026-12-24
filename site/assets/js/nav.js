@@ -172,9 +172,23 @@
   window.skEmit = skEmit;
   if (!document.querySelector('script[data-sk-tags]')) {
     const tagJs = document.createElement('script');
-    tagJs.src = '/assets/js/tags.js?v=t4'; tagJs.async = true; tagJs.setAttribute('data-sk-tags', '');
+    tagJs.src = '/assets/js/tags.js?v=t7'; tagJs.async = true; tagJs.setAttribute('data-sk-tags', '');
     (document.head || document.documentElement).appendChild(tagJs);
   }
+
+  /* The "what stopped you?" question for a cart left alone for 20 minutes
+     (assets/js/track.js). Loaded only once there is a cart to ask about. */
+  function loadCartPrompt() {
+    if (document.querySelector('script[data-sk-track]')) return;
+    const s = document.createElement('script');
+    s.src = '/assets/js/track.js?v=k1'; s.async = true; s.setAttribute('data-sk-track', '');
+    (document.head || document.documentElement).appendChild(s);
+  }
+  document.addEventListener('sk-cart-change', () => {
+    try { localStorage.setItem('sadko-cart-touch', String(Date.now())); } catch (e) {}   // the clock restarts with every change
+    if (readCart().length) loadCartPrompt();
+  });
+  setTimeout(() => { if (readCart().length) loadCartPrompt(); }, 0);
 
   /* ================= cart ================= */
   const CART_KEY = 'sadko-cart-v1';
@@ -358,9 +372,11 @@
     return out.map(r => r.e);
   }
 
+  let missTimer = 0;
   function searchPaint(q) {
     const box = SEARCH.el.querySelector('.sk-search__res');
     const raw = q.trim();
+    clearTimeout(missTimer);
     SEARCH.items = []; SEARCH.active = -1;
     if (raw.length < 2) { box.innerHTML = raw ? '<p class="sk-search__msg">' + esc(N.searchHint) + '</p>' : ''; return; }
     if (!SEARCH.data) { box.innerHTML = '<p class="sk-search__msg">' + esc(N.searchLoading) + '</p>'; return; }
@@ -394,6 +410,8 @@
       html += '<a class="sk-search__all sk-search__opt" href="' + shopQ + '">' + esc(N.searchAll) + ' →</a>';
     } else if (!places.length) {
       html += '<p class="sk-search__msg">' + esc(N.searchNone) + '</p>';
+      // paused on a word the shop has nothing for: worth knowing (see tags.js 'search')
+      if (raw.length > 2) missTimer = setTimeout(() => skEmit('search', { q: raw, found: 0, typing: true }), 1800);
     }
     box.innerHTML = html;
     box.scrollTop = 0;

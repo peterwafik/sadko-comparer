@@ -1,8 +1,9 @@
 /* SADKO admin portal: Traffic & sales (حركة الزوار والمبيعات).
    Where visitors come from, how far they get, and which sources bring orders,
    from SADKO's own first-party analytics (GET /api/admin/analytics/traffic,
-   'products' permission). Google Analytics 4, Search Console and Clarity hold
-   the deeper reports; this page links to them and says whether each is on. */
+   'products' permission). The links to Google Analytics, Search Console and
+   Clarity are for the owner alone: they open only with the owner's logins, and
+   the server sends their state to nobody else. */
 (function () {
   'use strict';
   const A = window.ADM, t = A.t, esc = A.esc;
@@ -49,16 +50,65 @@
       '</tbody></table></div>';
   }
 
-  function toolsCard(tags) {
+  function toolsCard(tags, google) {
     const row = (on, name, href, what) => '<li style="margin:6px 0">' + (on == null ? '' : '<span class="chip ' + (on ? 'chip--ok' : 'chip--warn') + '">' +
       esc(on ? t('يعمل', 'On') : t('غير مفعّل', 'Off')) + '</span> ') + '<b>' + esc(name) + '</b> · <span class="muted small">' + esc(what) + '</span>' +
       ' <a href="' + href + '" target="_blank" rel="noopener" class="small">' + esc(t('افتح', 'Open')) + ' ↗</a></li>';
-    return '<div class="card"><h2>' + esc(t('أدوات القياس', 'Measurement tools')) + '</h2><ul style="list-style:none;padding:0;margin:0">' +
+    return '<div class="card"><h2>' + esc(t('أدوات القياس', 'Measurement tools')) + '<span class="chip">' + esc(t('لك وحدك', 'Only you see this')) + '</span></h2><ul style="list-style:none;padding:0;margin:0">' +
       row(!!tags.ga4, 'Google Analytics 4', 'https://analytics.google.com/', t('الزيارات والتحويلات والإعلانات بالتفصيل', 'visits, conversions and ads in depth')) +
       row(null, 'Google Search Console', 'https://search.google.com/search-console', t('كلمات البحث وترتيب الموقع فى جوجل', 'search terms and Google rankings')) +
       row(!!tags.clarity, 'Microsoft Clarity', 'https://clarity.microsoft.com/', t('خرائط النقر وتسجيلات الجلسات', 'click heatmaps and session recordings')) +
       '</ul><p class="small muted mt8">' + esc(t('هذه الصفحة تعدّ بنفسها كل زائر، سواء وافق على ملفات تعريف الارتباط أم لا، دون أى بيانات شخصية. أدوات جوجل ومايكروسوفت تعدّ فقط من وافق، فأرقامها أقل.',
-        'This page counts every visitor itself, with or without cookie consent and with no personal data. The Google and Microsoft tools only see visitors who accept, so their numbers run lower.')) + '</p></div>';
+        'This page counts every visitor itself, with or without cookie consent and with no personal data. The Google and Microsoft tools only see visitors who accept, so their numbers run lower.')) + '</p>' + (google && google.on ? '' : '<p class="small muted">' + esc(t('كلمات البحث فى جوجل والمدن غير موصولة بهذه الصفحة بعد.', 'Google search words and cities are not connected to this page yet.')) + '</p>') + '</div>';
+  }
+
+  const mins = v => (v == null ? '-' : v < 60 ? A.num(v) + t(' ث', ' s') : A.num(Math.floor(v / 60)) + t(' د ', ' min ') + A.num(v % 60) + t(' ث', ' s'));
+  const pageName = p => (A.pageName ? A.pageName(p) : p);
+  /* name · bar · number, for short lists */
+  function rank(rows, name, unit) {
+    const max = Math.max(1, ...rows.map(r => r.n)), all = rows.reduce((n, r) => n + r.n, 0);
+    return rows.length ? '<table class="tbl"><tbody>' + rows.map(r => '<tr><td>' + esc(name ? name(r.key) : r.key) + '</td><td style="width:40%"><div style="background:var(--line-2);border-radius:6px"><div style="background:#2E7E88;height:9px;border-radius:6px;width:' +
+      Math.round(r.n / max * 100) + '%"></div></div></td><td class="num">' + A.num(r.n) + (unit === '%' ? ' <span class="muted small">' + pct(r.n, all) + '</span>' : '') + '</td></tr>').join('') + '</tbody></table>'
+      : '<p class="muted small">' + esc(t('لا توجد بيانات بعد.', 'No data yet.')) + '</p>';
+  }
+  function columns(values, labels, title) {
+    const W = 640, H = 120, max = Math.max(1, ...values), w = W / values.length;
+    return '<figure style="margin:0 0 12px"><figcaption class="small muted">' + esc(title) + '</figcaption><svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block" role="img" aria-label="' + esc(title) + '">' +
+      values.map((v, i) => { const h = Math.round(v / max * (H - 26)); return '<rect x="' + (i * w + 2).toFixed(1) + '" y="' + (H - 18 - h) + '" width="' + (w - 4).toFixed(1) + '" height="' + h + '" rx="2" fill="#2E7E88"><title>' + esc(labels[i] + ': ' + v) + '</title></rect>' +
+        (values.length < 10 || i % 3 === 0 ? '<text x="' + (i * w + w / 2).toFixed(1) + '" y="' + (H - 3) + '" font-size="11" fill="#777" text-anchor="middle">' + esc(labels[i]) + '</text>' : ''); }).join('') + '</svg></figure>';
+  }
+  /* How visitors behave: SADKO's own counts, no Google or Microsoft login. */
+  function behaviour(b, g) {
+    if (!b) return '';
+    const P = b.prev || {}, rate = (a, n) => (n ? Math.round(a / n * 1000) / 10 : null), had = k => (b.prev ? P[k] : null);
+    const card = (h, body) => '<div class="card" style="margin-top:0"><h2>' + esc(h) + '</h2>' + body + '</div>';
+    const tile = (k, v, s) => '<div class="tile"><div class="k">' + esc(k) + '</div><div class="v">' + v + '</div>' + (s ? '<div class="s">' + esc(s) + '</div>' : '') + '</div>';
+    const pRows = (b.pages || []).map(p => '<tr><td><a href="#/heatmaps?p=' + encodeURIComponent(p.page) + '">' + esc(pageName(p.page)) + '</a></td><td class="num">' + A.num(p.views) + '</td><td class="num">' + A.num(p.people) + '</td><td class="num">' + mins(p.secs) + '</td><td class="num">' + (p.depth == null ? '-' : p.depth + '%') + '</td></tr>');
+    const days = [['السبت', 'Sat'], ['الأحد', 'Sun'], ['الإثنين', 'Mon'], ['الثلاثاء', 'Tue'], ['الأربعاء', 'Wed'], ['الخميس', 'Thu'], ['الجمعة', 'Fri']].map(d => t(d[0], d[1]));
+    let google = '';
+    if (g && g.on) {
+      if (g.queries || g.queriesError) google += card(t('كلمات البحث فى جوجل', 'Google search words'), g.queriesError ? '<p class="note note--warn small">' + esc(t('جوجل لم يرسل البيانات الآن.', 'Google did not send this right now.')) + '</p>' :
+        table([t('الكلمة', 'Words'), t('ضغطوا', 'Clicked'), t('ظهرنا', 'Shown'), t('الترتيب', 'Position')], g.queries.map(r => '<tr><td>' + esc(r.key) + '</td><td class="num">' + A.num(r.clicks) + '</td><td class="num">' + A.num(r.shown) + '</td><td class="num">' + A.num(r.rank) + '</td></tr>')));
+      if (g.cities || g.citiesError) google += card(t('المدن (من جوجل)', 'Cities (from Google)'), g.citiesError ? '<p class="note note--warn small">' + esc(t('جوجل لم يرسل البيانات الآن.', 'Google did not send this right now.')) + '</p>' : rank(g.cities.filter(c => c.key !== '(not set)'), null, '%'));
+    }
+    return '<h2 style="margin:22px 0 10px;font-size:17px">' + esc(t('سلوك الزوار', 'How visitors behave')) + '</h2>' +
+      '<div class="grid grid--tiles">' +
+        tile(t('على الموقع الآن', 'On the site now'), A.num(b.live.n), b.live.pages.length ? b.live.pages.slice(0, 2).map(p => pageName(p.page)).join(t('، ', ', ')) : t('آخر 5 دقائق', 'last 5 minutes')) +
+        tile(t('متوسط مدة الزيارة', 'Average visit'), mins(b.avgSecs) + A.delta(b.avgSecs, had('avgSecs')), A.num(b.pagesPerVisit) + t(' صفحة فى الزيارة', ' pages per visit')) +
+        tile(t('زوار جدد', 'New visitors'), pct(b.fresh, b.people) + A.delta(b.fresh, had('fresh')), A.num(b.returning) + t(' زائر سبق أن زارنا', ' had been here before')) +
+        tile(t('خرجوا فوراً', 'Left straight away'), pct(b.bounced, b.sessions) + A.delta(rate(b.bounced, b.sessions), b.prev ? rate(P.bounced, P.sessions) : null, true), t('صفحة واحدة وأقل من 10 ثوان', 'one page, under 10 seconds')) +
+        tile(t('اتصلوا بالخط الساخن', 'Tapped the hotline'), A.num(b.phone) + A.delta(b.phone, had('phone')), t('ضغطة على 19140', 'taps on 19140')) +
+        tile(t('فتحوا واتساب', 'Opened WhatsApp'), A.num(b.whatsapp) + A.delta(b.whatsapp, had('whatsapp')), t('ضغطة', 'taps')) +
+      '</div>' +
+      '<div class="card" style="margin-top:14px"><h2>' + esc(t('أكثر الصفحات مشاهدة', 'Most viewed pages')) + '<a class="btn btn--sm btn--ghost" href="#/heatmaps">' + esc(t('افتح خرائط النقر', 'Open heat maps')) + '</a></h2>' +
+        table([t('الصفحة', 'Page'), t('مشاهدات', 'Views'), t('زوار', 'Visitors'), t('مدة البقاء', 'Time on page'), t('عمق النزول', 'Scrolled')], pRows) + '<p class="small muted mt8">' + esc(t('اضغط على اسم الصفحة لترى خريطة النقر عليها.', 'Click a page name to see its heat map.')) + '</p></div>' +
+      '<div class="grid grid--2" style="margin-top:14px">' +
+        card(t('ماذا يبحثون عنه فى المتجر', 'What they search for in the shop'), rank(b.searches || [])) +
+        card(t('متى يزوروننا (توقيت القاهرة)', 'When they visit (Cairo time)'), columns(b.hours, b.hours.map((_, i) => String(i)), t('ساعات اليوم', 'Hour of the day')) + columns(b.week, days, t('أيام الأسبوع', 'Day of the week'))) +
+        card(t('الأجهزة', 'Devices'), rank(b.devices || [], A.deviceName, '%')) +
+        card(t('المتصفح أو التطبيق', 'Browser or app'), rank(b.browsers || [], null, '%')) + google +
+      '</div>' +
+      '<p class="small muted mt8">' + esc(t('بدأ تسجيل السلوك وخرائط النقر يوم إطلاق هذه الصفحة، فلا توجد أرقام أقدم. من ضغط «رفض» يُعدّ كمشاهدة صفحة فقط، ولا يدخل فى أعداد الزوار فى هذا القسم.', 'Behaviour and heat maps are recorded from the day this page launched, so there are no older numbers. Visitors who pressed Decline are counted as page views only, and are not in this section\'s visitor numbers.')) + '</p>';
   }
 
   A.page('traffic', {
@@ -71,17 +121,17 @@
       if (ctx.stale()) return;
       if (!d.ok) { el.innerHTML = '<div class="note note--bad">' + esc(d.message || 'error') + '</div>'; return; }
       if (!d.available) { el.innerHTML = '<div class="note note--warn">' + esc(t('التحليلات غير متاحة على هذا الخادم.', 'Analytics is not available on this server.')) + '</div>'; return; }
-      const T = d.totals || {};
+      const T = d.totals || {}, P = d.prev || {}, up = (k, less) => A.delta(T[k] || 0, P[k], less);
       const tabs = PERIODS.map(p => '<a class="btn btn--sm ' + (p[0] === d.days ? 'btn--primary' : 'btn--ghost') + '" href="#/traffic?d=' + p[0] + '">' + esc(t(p[1], p[2])) + '</a>').join(' ');
       const tile = (k, v, s) => '<div class="tile"><div class="k">' + esc(k) + '</div><div class="v">' + v + '</div>' + (s ? '<div class="s">' + s + '</div>' : '') + '</div>';
       const funnel = [
-        [t('زوار', 'Visitors'), T.visitors],
-        [t('شاهدوا منتجاً', 'Viewed a product'), T.viewers],
-        [t('أضافوا للسلة', 'Added to cart'), T.carted],
-        [t('بدأوا الطلب', 'Started checkout'), T.checkouts],
-        [t('طلبات', 'Orders'), T.orders],
+        [t('زوار', 'Visitors'), T.visitors, 'visitors'],
+        [t('شاهدوا منتجاً', 'Viewed a product'), T.viewers, 'viewers'],
+        [t('أضافوا للسلة', 'Added to cart'), T.carted, 'carted'],
+        [t('بدأوا الطلب', 'Started checkout'), T.checkouts, 'checkouts'],
+        [t('طلبات', 'Orders'), T.orders, 'orders'],
       ];
-      const fRows = funnel.map(f => '<tr><td>' + esc(f[0]) + '</td><td class="num">' + A.num(f[1] || 0) + '</td><td class="num">' + pct(f[1] || 0, T.visitors) + '</td></tr>');
+      const fRows = funnel.map(f => '<tr><td>' + esc(f[0]) + '</td><td class="num">' + A.num(f[1] || 0) + up(f[2]) + '</td><td class="num">' + pct(f[1] || 0, T.visitors) + '</td></tr>');
       const sRows = (d.sources || []).map(s => '<tr><td>' + srcName(s.source) + '</td><td class="num">' + A.num(s.visitors) + '</td><td class="num">' + A.num(s.orders) +
         '</td><td class="num">' + (s.source === 'unknown' ? '-' : pct(s.orders, s.visitors)) + '</td><td class="num">' + money(s.revenue) + '</td></tr>');
       const lRows = (d.landings || []).map(r => '<tr><td class="ltr"><a href="' + esc(r.key) + '" target="_blank" rel="noopener">' + esc(r.key) + '</a></td><td class="num">' + A.num(r.visits) + '</td></tr>');
@@ -91,11 +141,12 @@
 
       el.innerHTML = '<div class="row" style="gap:8px;margin-bottom:14px">' + tabs + '</div>' +
         '<div class="grid grid--tiles">' +
-          tile(t('زوار', 'Visitors'), A.num(T.visitors || 0), A.num(T.visits || 0) + t(' زيارة', ' visits')) +
-          tile(t('طلبات', 'Orders'), A.num(T.orders || 0), t('معدل التحويل ', 'conversion ') + pct(T.orders || 0, T.visitors)) +
-          tile(t('قيمة الطلبات', 'Order value'), money(T.revenue || 0), t('قبل التوصيل والخصم', 'before delivery and coupons')) +
-          tile(t('أضافوا للسلة', 'Added to cart'), A.num(T.carted || 0), pct(T.carted || 0, T.visitors) + t(' من الزوار', ' of visitors')) +
+          tile(t('زوار', 'Visitors'), A.num(T.visitors || 0) + up('visitors'), A.num(T.visits || 0) + t(' زيارة', ' visits')) +
+          tile(t('طلبات', 'Orders'), A.num(T.orders || 0) + up('orders'), t('معدل التحويل ', 'conversion ') + pct(T.orders || 0, T.visitors)) +
+          tile(t('قيمة الطلبات', 'Order value'), money(T.revenue || 0) + up('revenue'), t('قبل التوصيل والخصم', 'before delivery and coupons')) +
+          tile(t('أضافوا للسلة', 'Added to cart'), A.num(T.carted || 0) + up('carted'), pct(T.carted || 0, T.visitors) + t(' من الزوار', ' of visitors')) +
         '</div>' +
+        '<p class="small muted mt8">' + esc(d.prev ? t('الأسهم تقارن بنفس المدة قبلها مباشرة.', 'Arrows compare with the same length of time just before.') : t('تظهر أسهم المقارنة عندما تكتمل فترة سابقة مسجلة بالكامل، حتى لا يبدو بدء العدّ كأنه نمو.', 'Comparison arrows appear once a full earlier period has been recorded, so that the start of counting does not look like growth.')) + '</p>' +
         '<div class="grid grid--2" style="margin-top:14px">' +
           '<div class="card"><h2>' + esc(t('كل يوم', 'Day by day')) + '</h2>' +
             (daily.length ? bars(daily, 'visitors', '#2E7E88', t('زوار فى اليوم', 'Visitors per day')) + bars(daily, 'orders', '#c98a2b', t('طلبات فى اليوم', 'Orders per day'))
@@ -104,6 +155,7 @@
             table([t('المرحلة', 'Stage'), t('أشخاص', 'People'), t('من الزوار', 'Of visitors')], fRows) +
             '<p class="small muted mt8">' + esc(t('المراحل الوسطى مجموع الأيام، فمن عاد فى يومين يُعدّ مرتين.', 'Middle stages add up the days, so someone who came back on two days counts twice.')) + '</p></div>' +
         '</div>' +
+        behaviour(d.behaviour, d.google) +
         '<div class="card" style="margin-top:14px"><h2>' + esc(t('مصادر الزيارات والطلبات', 'Traffic and orders by source')) + '</h2>' +
           table([t('المصدر', 'Source'), t('زوار', 'Visitors'), t('طلبات', 'Orders'), t('التحويل', 'Conversion'), t('قيمة الطلبات', 'Order value')], sRows) +
           help(t('كيف نعرف المصدر؟', 'How is the source decided?'), [
@@ -124,7 +176,7 @@
         '<div class="grid grid--2" style="margin-top:14px">' +
           '<div class="card"><h2>' + esc(t('صفحات الدخول', 'Landing pages')) + '</h2>' + table([t('الصفحة', 'Page'), t('زيارات', 'Visits')], lRows) +
             '<p class="small muted mt8">' + esc(t('أول صفحة فتحها الزائر.', 'The first page the visitor opened.')) + '</p></div>' +
-          toolsCard(d.tags || {}) +
+          (d.tags && A.me() && A.me().owner ? toolsCard(d.tags, d.google) : '') +
         '</div>';
       wireLinkMaker(el);
     },

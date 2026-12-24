@@ -87,10 +87,17 @@ export async function openAnalytics(file) {
     countEvents:   db.prepare('SELECT COUNT(*) AS n FROM events'),
     countAband:    db.prepare('SELECT COUNT(*) AS n FROM abandon'),
     // traffic report: raw rows in a window, folded in memory (volumes are small)
-    visitsSince:   db.prepare(`SELECT at, vid, meta_json FROM events WHERE type = 'visit' AND at > ? ORDER BY at`),
-    buysSince:     db.prepare(`SELECT at, vid, product_id, meta_json FROM events WHERE type = 'purchase' AND at > ? ORDER BY at`),
+    visitsSince:   db.prepare(`SELECT at, vid, meta_json FROM events WHERE type = 'visit' AND at > ? AND at <= ? ORDER BY at`),
+    buysSince:     db.prepare(`SELECT at, vid, product_id, meta_json FROM events WHERE type = 'purchase' AND at > ? AND at <= ? ORDER BY at`),
     stageSince:    db.prepare(`SELECT substr(at,1,10) AS day, COUNT(DISTINCT COALESCE(vid, 'e' || id)) AS n
-                               FROM events WHERE type = ? AND at > ? GROUP BY day`),
+                               FROM events WHERE type = ? AND at > ? AND at <= ? GROUP BY day`),
+    firstVisit:    db.prepare(`SELECT MIN(at) AS at FROM events WHERE type = 'visit'`),
+    firstStep:     db.prepare(`SELECT MIN(at) AS at FROM events WHERE type = ?`),
+    productPeople: db.prepare(`SELECT product_id AS id, type, COUNT(DISTINCT COALESCE(vid, 'e' || id)) AS n FROM events
+                               WHERE product_id IS NOT NULL AND type IN ('view','save','add_to_cart') AND at > ? AND at <= ? GROUP BY product_id, type`),
+    stagePeople:   db.prepare(`SELECT COUNT(DISTINCT COALESCE(vid, 'e' || id)) AS n FROM events WHERE type = ? AND at > ? AND at <= ?`),
+    cartSteps:     db.prepare(`SELECT at, vid, product_id, type, meta_json FROM events WHERE vid IS NOT NULL AND type IN ('add_to_cart','checkout_start','purchase') AND at > ? ORDER BY at`),
+    abandSince:    db.prepare('SELECT at, reason, note, value FROM abandon WHERE at > ? AND at <= ? ORDER BY id DESC'),
   };
 
   const now = () => new Date().toISOString();
@@ -179,13 +186,29 @@ export async function openAnalytics(file) {
        "unknown", never guessed. Revenue is price × qty from the order lines,
        in EGP, before delivery and coupons. */
     async traffic(days) {
-      const d = Math.min(365, Math.max(1, Math.round(Number(days) || 30)));
-      const since = new Date(Date.now() - d * 86400000).toISOString();
-      const lookback = new Date(Date.now() - (d + 30) * 86400000).toISOString();
+      const d = Math.min(365, Math.max(1, Math.round(Number(days) || 30))), end = Date.now();
+      const cur = await api.trafficWindow(d, end);
+      /* The same length of time just before, for the arrows. A number is only
+         compared when it was already being counted for that whole time;
+         otherwise the launch of the counter would look like growth. */
+      const from = new Date(end - 2 * d * 86400000).toISOString();
+      const [visit, order, view, cart, start] = await Promise.all([q.firstVisit.get(), ...['purchase', 'view', 'add_to_cart', 'checkout_start'].map(k => q.firstStep.get(k))]);
+      const covered = { visitors: visit, visits: visit, orders: order, revenue: order, viewers: view, carted: cart, checkouts: start };
+      cur.prev = null;
+      if (Object.values(covered).some(f => f.at && f.at <= from)) {
+        const p = (await api.trafficWindow(d, end - d * 86400000)).totals;
+        cur.prev = Object.fromEntries(Object.entries(covered).map(([k, f]) => [k, f.at && f.at <= from ? p[k] : null]));
+      }
+      return cur;
+    },
+    async trafficWindow(d, end) {
+      const till = new Date(end).toISOString();
+      const since = new Date(end - d * 86400000).toISOString();
+      const lookback = new Date(end - (d + 30) * 86400000).toISOString();
       const parse = j => { try { return JSON.parse(j || '{}') || {}; } catch { return {}; } };
       const [visits, buys, views, carts, checkouts] = await Promise.all([
-        q.visitsSince.all(lookback), q.buysSince.all(since),
-        q.stageSince.all('view', since), q.stageSince.all('add_to_cart', since), q.stageSince.all('checkout_start', since)]);
+        q.visitsSince.all(lookback, till), q.buysSince.all(since, till),
+        q.stageSince.all('view', since, till), q.stageSince.all('add_to_cart', since, till), q.stageSince.all('checkout_start', since, till)]);
       const srcKey = m => (m.src || 'direct') + ' / ' + (m.med || 'none');
       const orderOf = (b, m) => m.ref || ((b.vid || '') + '@' + b.at);
       const byVid = new Map();                                   // vid -> its visits, oldest first
@@ -232,6 +255,49 @@ export async function openAnalytics(file) {
         daily: dailyRows, sources: sourceRows, landings: top(landings),
         campaigns: [...campaigns.values()].map(fold).sort((a, b) => b.orders - a.orders || b.visitors - a.visitors).slice(0, 20),
       };
+    },
+
+    /* ---- read: each product, and the sales that were lost ----
+       People, not hits, for views, saves and carts; orders are distinct order
+       numbers. engine/insights.mjs joins this to the catalogue. */
+    async products(days) {
+      const d = Math.min(365, Math.max(1, Math.round(Number(days) || 30))), end = Date.now(), iso = t => new Date(t).toISOString();
+      const parse = j => { try { return JSON.parse(j || '{}') || {}; } catch { return {}; } };
+      const span = async (from, to) => {
+        const [people, buys, view, save, cart] = await Promise.all([q.productPeople.all(from, to), q.buysSince.all(from, to), ...['view', 'save', 'add_to_cart'].map(k => q.stagePeople.get(k, from, to))]);
+        const m = new Map(), row = id => { if (!m.has(id)) m.set(id, { id, view: 0, save: 0, add_to_cart: 0, refs: new Set(), units: 0, revenue: 0 }); return m.get(id); };
+        for (const r of people) row(r.id)[r.type] = r.n;
+        const refs = new Set(); let revenue = 0;
+        for (const b of buys) {
+          const x = parse(b.meta_json), qty = Number(x.qty) || 1, ref = x.ref || (b.vid || '') + '@' + b.at, r = row(b.product_id), worth = (Number(x.price) || 0) * qty;
+          r.refs.add(ref); refs.add(ref); r.units += qty; r.revenue += worth; revenue += worth;
+        }
+        return { rows: [...m.values()].map(({ refs: s, ...r }) => ({ ...r, orders: s.size, revenue: Math.round(r.revenue) })),
+          totals: { viewers: view.n, savers: save.n, carted: cart.n, orders: refs.size, revenue: Math.round(revenue) } };
+      };
+      const from = iso(end - d * 86400000), before = iso(end - 2 * d * 86400000);
+      const cur = await span(from, iso(end)), firsts = await Promise.all(['view', 'save', 'add_to_cart', 'purchase'].map(k => q.firstStep.get(k)));
+      const had = firsts.map(f => !!f.at && f.at <= before);
+      let prev = null;
+      if (had.some(Boolean)) { const p = (await span(before, from)).totals; prev = { viewers: had[0] ? p.viewers : null, savers: had[1] ? p.savers : null, carted: had[2] ? p.carted : null, orders: had[3] ? p.orders : null, revenue: had[3] ? p.revenue : null }; }
+      /* A cart is "left" a day after the last thing went in, with no order since.
+         There is no record of items taken out again, so each product counts once. */
+      const carts = new Map();
+      for (const e of await q.cartSteps.all(from)) {
+        if (e.type === 'purchase') { carts.delete(e.vid); continue; }
+        if (e.type === 'checkout_start') { if (carts.has(e.vid)) carts.get(e.vid).checkout = true; continue; }
+        if (!e.product_id) continue;
+        const c = carts.get(e.vid) || { at: e.at, items: new Map(), checkout: false };
+        c.at = e.at; c.items.set(e.product_id, Math.max(c.items.get(e.product_id) || 0, Math.min(20, Number(parse(e.meta_json).qty) || 1))); carts.set(e.vid, c);
+      }
+      const old = iso(end - 86400000);
+      const leftCarts = [...carts.values()].filter(c => c.at <= old).map(c => ({ checkout: c.checkout, items: [...c.items].map(([id, qty]) => ({ id, qty })) }));
+      const reasons = new Map(), notes = [];
+      for (const a of await q.abandSince.all(from, iso(end))) {
+        const k = a.reason || 'none', r = reasons.get(k) || { reason: k, n: 0, value: 0 }; r.n++; r.value += a.value || 0; reasons.set(k, r);
+        if (a.note && notes.length < 15) notes.push({ at: a.at, note: a.note, value: a.value || 0 });
+      }
+      return { days: d, rows: cur.rows.sort((a, b) => b.view - a.view || b.orders - a.orders), totals: cur.totals, prev, leftCarts, reasons: [...reasons.values()].sort((a, b) => b.n - a.n), notes };
     },
 
     async stats() {

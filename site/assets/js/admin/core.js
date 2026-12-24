@@ -236,6 +236,7 @@
     down: svg('<path d="M12 5v14M19 12l-7 7-7-7"/>'),
     edit: svg('<path d="M4 20h4L19 9l-4-4L4 16z"/>'),
     trash: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
+    eye: svg('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
     ext: svg('<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v6H4V6h6"/>'),
     menu: svg('<path d="M4 6h16M4 12h16M4 18h16"/>'),
     copy: svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>'),
@@ -288,16 +289,33 @@
   /* Tickets badge: the owner's New count, or an admin's tickets waiting on them.
      Re-read every minute while the tab is visible, so a new ticket shows
      without a reload. */
-  let ticketTimer = null;
+  let ticketTimer = null, badgeTick = 0;
   async function refreshTicketBadge() {
     if (!ME) return;
     const r = await api('GET', 'tickets/counts');
     if (r.ok) setBadge('tickets', ME.owner ? r.new : r.waiting);
   }
+  /* How many alerts are on (engine/alerts.mjs), beside Dashboard. */
+  async function refreshAlertBadge() {
+    if (!ME || !can('products', false)) return;
+    const r = await api('GET', 'analytics/alerts');
+    if (r.ok) setBadge('dashboard', (r.alerts || []).length);
+  }
+  /* ▲ 12% beside a number, against the same length of time before. Nothing when
+     there is nothing fair to compare with. `less` = a smaller number is better. */
+  function delta(now, prev, less) {
+    if (prev == null || now == null) return '';
+    const why = t('الفترة السابقة: ', 'Previous period: ') + num(prev), tag = (cls, s) => ' <span class="chip ' + cls + '" style="vertical-align:middle;direction:ltr" title="' + esc(why) + '">' + s + '</span>';
+    if (now === prev) return tag('', '=');
+    const up = now > prev, cls = up === !less ? 'chip--ok' : 'chip--bad';
+    if (!prev) return tag(cls, '▲ ' + t('جديد', 'new'));
+    const p = Math.round(Math.abs(now - prev) / prev * 100);
+    return tag(cls, (up ? '▲ ' : '▼ ') + (p > 999 ? '999%+' : (p || '<1') + '%'));
+  }
   function startTicketBadge() {
-    refreshTicketBadge();
+    refreshTicketBadge(); refreshAlertBadge();
     if (ticketTimer) return;
-    ticketTimer = setInterval(() => { if (document.visibilityState === 'visible') refreshTicketBadge(); }, 60000);
+    ticketTimer = setInterval(() => { if (document.visibilityState === 'visible') { refreshTicketBadge(); if (++badgeTick % 5 === 0) refreshAlertBadge(); } }, 60000);
   }
   function paintSide() {
     const side = document.getElementById('side');
@@ -326,7 +344,7 @@
      LOOK (search, filters, tabs, paging, opening a row, closing a dialog) is
      kept. The server refuses the change regardless; this just says so first. */
   const KEEP = '#q, #status, #cat, #catSel, [data-search], #views button, .tabs button, [data-view], [data-scene], [data-pick], ' +
-               '[data-x], .pager button, #menuBtn, #langBtn, #outBtn, .modal__f .btn--ghost, [data-tab]';
+               '[data-x], .pager button, #lm *, #hm *, #ins *, #menuBtn, #langBtn, #outBtn, .modal__f .btn--ghost, [data-tab]';
   let lockObserver = null;
   function lockdown(root) {
     if (!root || !root.querySelectorAll) return;
@@ -392,7 +410,7 @@
   }
 
   window.ADM = { t, EN, setLang, applyLang, esc, num, money, date, api, auth, toast, report, modal, confirm: confirmBox,
-    field, input, textarea, select, sw, formData, pager, readImage, dropZone, wireDrop, dropPreview, debounce, loading, srcTag, ICON, page, setBadge, refreshTicketBadge,
+    field, input, textarea, select, sw, formData, pager, readImage, dropZone, wireDrop, dropPreview, debounce, loading, srcTag, ICON, page, setBadge, delta, refreshTicketBadge,
     boot, signedOut, shell: () => shell(), me: () => ME, can, setMe: m => { ME = m; }, rerender: () => route() };
   document.addEventListener('DOMContentLoaded', () => setTimeout(boot, 0));
 })();

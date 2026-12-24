@@ -32,19 +32,29 @@
 <link rel="icon" href="assets/img/sadko-logo-256.png?v=2">
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/cairo-v31-arabic.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/cairo-v31-latin.woff2" crossorigin>
+<!-- the first room's picture and the scene data, asked for before any script runs -->
+<link rel="preload" as="image" type="image/webp" href="assets/img/first_living_v1.webp" fetchpriority="high" media="not all and (max-width: 860px) and (orientation: portrait)">
+<link rel="preload" as="image" type="image/webp" href="assets/img/first_m_living_v1.webp" fetchpriority="high" media="(max-width: 860px) and (orientation: portrait)">
+<style>
+/* The living room, painted by the page itself before the tour's scripts run.
+   Laid out exactly like the engine's own picture, which then replaces it. */
+#firstframe img{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;object-position:center var(--sw-objy,42%);z-index:9;pointer-events:none}
+@media (max-width:860px) and (orientation:portrait){#firstframe img{object-position:center center;transform:scale(1.12)}}
+</style>
 <link rel="stylesheet" href="assets/css/fonts.css?v=1">
-<script src="assets/js/scrub-engine.js?v=g38" defer></script>
-<script src="assets/js/nav.js?v=t1224b" defer></script>
+<script src="assets/js/scrub-engine.js?v=g39" defer></script>
+<script src="assets/js/nav.js?v=t1225a" defer></script>
 <script src="assets/js/catalog-i18n.js?v=r1217d" defer></script>
 <script src="assets/js/scenes.js?v=r1220m" defer></script>
 <script src="assets/js/shop-core.js?v=s13" defer></script>
 <script src="assets/js/marker-stock.js?v=g3" defer></script>
-<script src="assets/js/hotspots.js?v=g54" defer></script>
+<script src="assets/js/hotspots.js?v=g56" defer></script>
 <script src="assets/js/modebar.js?v=m9" defer></script>
-<script src="assets/js/guide.js?v=g27" defer></script>
+<script src="assets/js/guide.js?v=g28" defer></script>
 <link rel="stylesheet" href="assets/css/site.css?v=g20">
 </head>
 <body>
+<picture id="firstframe" aria-hidden="true"><source media="(max-width: 860px) and (orientation: portrait)" srcset="assets/img/first_m_living_v1.webp"><img src="assets/img/first_living_v1.webp" alt="" fetchpriority="high"></picture>
 <div id="world"></div>
 
 <script>
@@ -132,6 +142,12 @@ window.addEventListener('DOMContentLoaded', () => {
       // lite) video frame instead of the 4K image.
       stillHold: 0.52,
       stillMobile: 'assets/img/m_living_v6.jpg',   // 9:21 portrait scene for phones
+      /* first / firstMobile: light WebP copies shown first, so every room is there
+         within a second or two; the originals replace them afterwards. In the
+         kitchen and laundry `first` is the CLIP'S showcase frame (6.90 s of
+         leg_2v8, 4.02 s of leg_3), because still_2/still_3 are slightly different
+         views and the markers would miss. Re-cut them if a clip or showcase changes. */
+      first: 'assets/img/first_living_v1.webp', firstMobile: 'assets/img/first_m_living_v1.webp',
       clip: 'assets/vid/leg_1v8.mp4', clipMobile: 'assets/vid/leg_1v8-m.mp4',
       accent: '#2E7E88',
       scroll: 1.9, linger: 0.5,
@@ -168,6 +184,7 @@ window.addEventListener('DOMContentLoaded', () => {
       id: 'kitchen', label: 'المطبخ',
       still: 'assets/img/still_2.jpg',
       stillMobile: 'assets/img/m_kitchen.jpg?v=2',
+      first: 'assets/img/first_kitchen_v1.webp', firstMobile: 'assets/img/first_m_kitchen_v1.webp',
       // leg_2v5 = a walk from the dining table through the kitchen doorway (frames
       // 0-101, crossfaded) + leg_2.mp4 from frame 96 on, unchanged. Same 193
       // frames, so this room's showcase frame, still and markers are untouched.
@@ -204,6 +221,7 @@ window.addEventListener('DOMContentLoaded', () => {
       id: 'laundry', label: 'غرفة الغسيل',
       still: 'assets/img/still_3.jpg',
       stillMobile: 'assets/img/m_laundry.jpg?v=2',
+      first: 'assets/img/first_laundry_v1.webp', firstMobile: 'assets/img/first_m_laundry_v1.webp',
       clip: 'assets/vid/leg_3.mp4', clipMobile: 'assets/vid/leg_3-m.mp4',
       accent: '#3d7f9e',
       scroll: 1.8, linger: 0.45,
@@ -337,6 +355,14 @@ window.addEventListener('DOMContentLoaded', () => {
 
   mountHotspots(document.getElementById('world'), api, SECTIONS);
 
+  // The engine's own first picture is up: retire the page's copy of it.
+  (function retire(n) {
+    const f = document.getElementById('firstframe');
+    if (!f) return;
+    if (api.loadState().segs[0].picture || n > 600) requestAnimationFrame(() => requestAnimationFrame(() => f.remove()));
+    else requestAnimationFrame(() => retire(n + 1));
+  })(0);
+
   if (MS && window.skShopCore && api.hideEmptyMarkers) {
     const list = url => fetch(url).then(r => (r.ok ? r.json() : null)).then(d => (d && d.products) || []);
     const C = window.skShopCore;
@@ -350,7 +376,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (!empty.some(e => !MS.emptyByLink(e.href))) return empty;
       return list('data/products.json').then(full => MS.emptyMarkers(SECTIONS, full, cats, C, null));
     }).then(empty => api.hideEmptyMarkers(empty)).catch(() => {});
-    (window.requestIdleCallback || (fn => setTimeout(fn, 1500)))(checkStock, { timeout: 4000 });
+    api.picturesReady.then(() => (window.requestIdleCallback || (fn => setTimeout(fn, 1500)))(checkStock, { timeout: 4000 }));
   }
 
   // The rotating offers board used to hang on the family room's gallery wall.

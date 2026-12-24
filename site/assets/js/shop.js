@@ -617,9 +617,19 @@
     return state;
   }
 
+  /* What people look for, and whether the shop has it (tags.js counts each search
+     once). Judged on the words alone: a filter that hides a match is not a
+     missing product. */
+  function noteSearch(state, products, found) {
+    if (!state.q || !products || !products.length || !window.skEmit) return;
+    var words = Object.assign({}, state, { cat: '', catSet: null, brands: [], min: null, max: null, rail: '', railIds: null });
+    window.skEmit('search', { q: state.q, found: found || C.filter(products, words, specOf, TR).length });
+  }
+
   function renderBrowse(root, state, products) {
     var fixed = root.getAttribute('data-cat');
     var matched = C.filter(products, state, specOf, TR);
+    noteSearch(state, products, matched.length);
     var sorted = C.sortList(matched, state.sort, { bestIds: bestIds(), order: state.railOrder });
     var pg = C.paginate(sorted, state.page, 24);
 

@@ -13,6 +13,8 @@
    ========================================================================== */
 (function () {
   'use strict';
+  // framed under a heat map in the admin portal: not a visitor, never prompted
+  if (window.top !== window && /[?&]skheat=1/.test(location.search)) { window.skTrack = { vid: function () { return ''; }, event: function () {}, cartTouched: function () {} }; return; }
   var VID_KEY = 'sadko-vid';
   var TOUCH_KEY = 'sadko-cart-touch';       // ms timestamp of the last cart change
   var PROMPT_KEY = 'sadko-cart-prompted';   // ms timestamp of the last abandonment prompt
@@ -29,7 +31,7 @@
 
   function vid() {
     var v = read(VID_KEY, null);
-    if (!v) { v = 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); write(VID_KEY, v); }
+    if (!v) { try { sessionStorage.setItem('sadko-new', '1'); } catch (e) {} v = 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); write(VID_KEY, v); }
     return v;
   }
 
@@ -162,7 +164,7 @@
       var go = e.target.closest('[data-go]');
       if (go) {
         var to = go.getAttribute('data-go');
-        if (to === 'cart') { skTrack.event('checkout_start'); location.href = 'cart.html'; return; }
+        if (to === 'cart') { location.href = '/cart'; return; }      // checkout counts itself when it opens
         if (to === 'why') { step('why'); return; }
         if (to === 'close') { close(); return; }
       }

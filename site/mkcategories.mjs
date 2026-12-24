@@ -129,15 +129,15 @@ const page = (id, nameAr, nameEn) => `<!DOCTYPE html>
 </div>
 <footer data-footer></footer>
 <script src="../assets/js/catalog-i18n.js?v=g2" defer></script>
-<script src="../assets/js/nav.js?v=t1224b" defer></script>
+<script src="../assets/js/nav.js?v=t1225a" defer></script>
 <script src="../assets/js/appshell.js?v=a8" defer></script>
 <script src="../assets/js/specs.js?v=a11" defer></script>
-<script src="../assets/js/store.js?v=a7" defer></script>
+<script src="../assets/js/store.js?v=a8" defer></script>
 <script src="../assets/js/homes.js?v=a9" defer></script>
 <script src="../assets/js/prefs.js?v=a10" defer></script>
 <script src="../assets/js/shop-core.js?v=s12" defer></script>
 <script src="../assets/js/storefront.js?v=s10" defer></script>
-<script src="../assets/js/shop.js?v=s22" defer></script>
+<script src="../assets/js/shop.js?v=s25" defer></script>
 </body>
 </html>
 `;

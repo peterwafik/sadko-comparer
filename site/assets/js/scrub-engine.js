@@ -85,7 +85,9 @@ function mountScrollWorld(container, config) {
   // ---- build the interleaved segment chain: dive0, conn0, dive1, … diveN-1 ----
   const SEGMENTS = [];
   SECTIONS.forEach((s, i) => {
-    const dive = { kind: 'dive', si: i, clip: s.clip, clipM: s.clipMobile, still: s.still, stillM: s.stillMobile, stillHold: s.stillHold || 0, accent: s.accent,
+    const dive = { kind: 'dive', si: i, clip: s.clip, clipM: s.clipMobile, still: s.still, stillM: s.stillMobile, stillHold: s.stillHold || 0,
+                   // light first pictures of the room, shown until the originals arrive
+                   first: s.first || null, firstM: s.firstMobile || null, accent: s.accent,
                    w: s.scroll || DIVE_W, linger: s.linger || 0,
                    // `clipEnd` plays only the FIRST part of a leg: the section's whole
                    // scroll maps onto clip time 0..clipEnd instead of 0..1. Used to stop
@@ -120,6 +122,7 @@ function mountScrollWorld(container, config) {
                       // the room it is flying INTO — in whichever shape that
                       // orientation is actually showing.
                       still: (!cDesk && SECTIONS[i + 1].stillMobile) || SECTIONS[i + 1].still,
+                      first: (!cDesk ? SECTIONS[i + 1].firstMobile : SECTIONS[i + 1].first) || null,
                       accent: SECTIONS[i + 1].accent, w: CONN_W });
     }
   });
@@ -188,24 +191,24 @@ function mountScrollWorld(container, config) {
          once. */
       mimg = el('img', 'sw-scene__mstill'); mimg.alt = '';
       mimg.decoding = 'async'; mimg.loading = 'eager';
-      mimg.addEventListener('load', () => { s.mready = true; read(); });
+      mimg.addEventListener('load', () => { s.mready = true; read(); picturesTick(); });
+      mimg.addEventListener('error', () => pictureFailed(s, mimg, s.stillM));
       scene.appendChild(mimg);
       // Marks this as a scene the portrait breakpoint replaces with a fitted
       // image; the CSS there keys off it so connector scenes keep their video.
       scene.classList.add('sw-scene--m');
     }
-    const img = el('img', 'sw-scene__still'); img.alt = ''; img.decoding = 'async'; img.loading = 'lazy';
-    // On a real touch phone with a bespoke portrait image, the desktop still is
-    // never shown — skip fetching it so phones don't pay for a hi-res still they
-    // won't see. (Desktop and DevTools emulation still load it as before.)
-    if (s.still && !(coarse && s.stillM)) img.src = s.still;
+    // Its src is attached by attachStills(), only on the layouts that show it.
+    const img = el('img', 'sw-scene__still'); img.alt = ''; img.decoding = 'async';
+    img.addEventListener('load', () => { s.sready = true; read(); picturesTick(); });
+    img.addEventListener('error', () => pictureFailed(s, img, s.still));
     scene.appendChild(img); stage.appendChild(scene);
     s.el = scene; s.img = img; s.mimg = mimg; s.video = null; s.hasClip = false;
     s.loading = false; s.ready = false; s.cur = 0; s.target = 0; s.visible = false;
     // Portrait readiness is tracked separately from `ready` (which means "the
     // video has metadata"): the portrait path never loads a video, so it could
     // never use that flag.
-    s.mready = false;
+    s.mready = false; s.sready = false; s.revealed = false; s.painted = false;
   });
 
   /* Attach the portrait scene images. Called as soon as the portrait query
@@ -220,11 +223,29 @@ function mountScrollWorld(container, config) {
     SEGMENTS.forEach((s, i) => {
       if (!s.mimg || s.mimg.getAttribute('src')) return;
       if (i === 0 && 'fetchPriority' in s.mimg) s.mimg.fetchPriority = 'high';
-      s.mimg.src = s.stillM;
+      s.mimg.src = s.firstM || s.stillM;
       // A cached image can finish before the load listener above is reached on
       // some engines; complete/naturalWidth is the authoritative check.
       if (s.mimg.complete && s.mimg.naturalWidth > 0) s.mready = true;
     });
+  }
+  /* The 16:9 pictures (rooms on desktop and sideways phones; a connector's
+     poster in portrait). `all` also fetches the ones this layout is not showing,
+     for warmLandscape(). */
+  function attachStills(all) {
+    SEGMENTS.forEach((s, i) => {
+      if (!s.still || s.img.getAttribute('src')) return;
+      if (!all && (s.dead || (portraitMQ.matches && s.stillM))) return;
+      if (i === 0 && !all && 'fetchPriority' in s.img) s.img.fetchPriority = 'high';
+      s.img.src = s.first || s.still;
+    });
+  }
+  function pictureFailed(s, img, original) {
+    if (img.getAttribute('src') !== original) { img.src = original; return; }   // light copy missing: use the original
+    img.tries = (img.tries || 0) + 1;    // a dropped connection: try again, a few times, further apart
+    if (img.tries <= 5) setTimeout(() => { img.removeAttribute('src'); img.src = original; }, 1500 * Math.pow(2, img.tries));
+    if (img === s.mimg) s.mfailed = true; else s.sfailed = true;
+    picturesTick();
   }
   if (portraitMQ.matches) warmPortraitStills();
   // Rotating a phone from landscape into portrait switches the whole scene layer
@@ -292,8 +313,9 @@ function mountScrollWorld(container, config) {
     });
     totalW = off;
     track.style.height = fullHeight() + 'px';
-    gateMax = -1;                                       // force applyGate() to re-measure
+    attachStills();
     read();
+    picturesTick();
     pump();
   }
 
@@ -324,11 +346,13 @@ function mountScrollWorld(container, config) {
      of them, so anyone who scrolled faster than a 4-12 MB file could download
      reached a room with nothing to play: its still poster was shown and simply
      cross-faded into the next one. That was the "the room fades and the next
-     one pops up" report. Four things now guarantee the movement instead:
+     one pops up" report. So:
 
-     1. EAGER, ORDERED. All clips this device will play are queued at mount and
-        fetched nearest-ahead first, one or two at a time, never waiting for the
-        reader to scroll near them.
+     1. PICTURES FIRST, THEN CLIPS. A light picture of every room loads before
+        anything else (picturesTick). Only then are the clips fetched, nearest-
+        ahead first, ONE at a time at low priority, and they step aside when the
+        reader opens another page. Clips used to start with the pictures and
+        starved them: the first room took 40 s on a 1 Mbps link.
      2. KEPT. A downloaded clip is stored in the Cache Storage API, so a
         returning visitor has every transition instantly, even offline.
      3. SIZED TO THE CONNECTION. Each clip has a light encode (`-lite.mp4`,
@@ -337,16 +361,15 @@ function mountScrollWorld(container, config) {
         measures below FAST_MBPS, and for the very first clip on an unknown
         connection so the tour can start at once. On a fast connection the
         full-quality clip replaces a light one later, while it is off screen.
-     4. GATED. The page is never longer than what has loaded: the scroll ends
-        just before the first room whose clip is not ready, with a progress pill,
-        and continues the moment it is. A download that truly stalls, or the
-        reader's own "skip", releases that one room to the old cross-fade, so
-        nobody is ever stuck. Failed downloads retry with backoff regardless. */
+     4. NEVER IN THE WAY (owner, 2026-12-24). No lock and no message: until a
+        room's clip is ready its picture stands in, scrolling dissolves from
+        picture to picture, and a room button cuts straight to its room
+        (cutTo). A finished clip takes over only where the swap cannot be seen
+        (tryReveal). Failed downloads retry with backoff. */
   const CLIP_CACHE = 'sadko-clips-v1';
   const LITE_ON = config.lite !== false;
   const FAST_MBPS = 1e9;                 // measured below this, the rest of the tour goes light
-  const STALL_MS = 15000;              // no bytes for this long releases the gate for that room
-  const SKIP_AFTER_MS = 8000;          // the pill offers "skip" after this long at the gate
+  const STALL_MS = 15000;              // no bytes for this long: cut the request and retry
   const liteOf = u => u.replace(/\.mp4$/i, '-lite.mp4');
   const netInfo = navigator.connection || navigator.mozConnection || navigator.webkitConnection || null;
   let lite = LITE_ON && !!netInfo && !!(netInfo.saveData ||
@@ -358,13 +381,67 @@ function mountScrollWorld(container, config) {
   // A segment this device will actually scrub. Portrait rooms are fitted images, and
   // reduced motion never loads clips at all.
   const wantsClip = s => !s.dead && !reduce && !(portraitMQ.matches && s.stillM) && !!clipSrc(s);
-  // Whether a segment can be shown properly right now, whatever kind of scene it is.
-  function sceneReady(s) {
-    if (s.dead || reduce) return true;
-    if (portraitMQ.matches && s.stillM) return !s.mimg || s.mready;
-    if (!clipSrc(s)) return true;
-    return !!s.frameReady;
+  // Its transition should play here but cannot yet: the picture stands in.
+  const lacksClip = s => wantsClip(s) && !s.revealed;
+  // Something is there to paint for this segment.
+  const pictureReady = s => (portraitMQ.matches && s.mimg) ? s.mready : (s.revealed || s.sready || !s.still);
+
+  /* ---- pictures before clips ---- */
+  let picturesIn = false, backgroundOn = false, picturesDone;
+  const picturesReady = new Promise(r => { picturesDone = r; });
+  function picturesTick() {
+    if (picturesIn) return;
+    if (SEGMENTS.every(s => s.dead || pictureReady(s) || (portraitMQ.matches && s.mimg ? s.mfailed : s.sfailed))) startBackground();
   }
+  function startBackground(force) {
+    if (backgroundOn) return;
+    picturesIn = true;
+    if (force !== true && document.readyState !== 'complete') {
+      window.addEventListener('load', () => startBackground(true), { once: true });
+      return;
+    }
+    backgroundOn = true;
+    setTimeout(() => {
+      picturesDone();
+      const s = SEGMENTS[currentSeg()];
+      (needsOriginal(s) ? useOriginal(s) : Promise.resolve()).then(() => { clipsOpen = true; pump(); });
+    }, 200);
+  }
+  setTimeout(() => startBackground(true), 12000);   // one file that never answers must not hold the clips for ever
+
+  /* The owner's original pictures replace the light copies, swapped only once
+     decoded so nothing flashes. The desktop still counts only where it IS the
+     room's resting frame (stillHold): the others are different views of the
+     room, and their light picture is already the clip's own frame. */
+  const originalOf = s => portraitMQ.matches && s.mimg ? (s.firstM ? s.stillM : null) : (s.first && s.stillHold ? s.still : null);
+  function needsOriginal(s) {            // this screen shows more pixels than the light copy has
+    if (!originalOf(s)) return false;
+    const px = Math.max(window.innerWidth, portraitMQ.matches ? 0 : window.innerHeight * 16 / 9) * (window.devicePixelRatio || 1);
+    return px > (portraitMQ.matches ? 822 : 1920) * 1.05;
+  }
+  function useOriginal(s) {
+    const url = originalOf(s), img = portraitMQ.matches && s.mimg ? s.mimg : s.img;
+    if (!url || img.getAttribute('src') === url || s.originalTried === url) return Promise.resolve();
+    s.originalTried = url;
+    const p = new Image();
+    if ('fetchPriority' in p) p.fetchPriority = 'low';
+    p.src = url;
+    return p.decode().then(() => { img.decoding = 'sync'; img.src = url; }).catch(() => {});
+  }
+
+  /* Opening another page: the clip in progress gives its bandwidth back at once.
+     If the reader stays after all, loading resumes. */
+  let clipsOpen = false, paused = false, pauseTimer = 0, warmCtl = null;
+  function resumeLoads() { clearTimeout(pauseTimer); if (paused) { paused = false; pump(); } }
+  document.addEventListener('click', e => {
+    const a = e.target && e.target.closest && e.target.closest('a[href]');
+    if (!a || a.target === '_blank' || e.ctrlKey || e.metaKey || e.shiftKey || /^(#|tel:|mailto:)/i.test(a.getAttribute('href'))) return;
+    paused = true;
+    SEGMENTS.forEach(s => { if (s.ctl) { try { s.ctl.abort(); } catch (x) {} } });
+    if (warmCtl) { try { warmCtl.abort(); } catch (x) {} }
+    clearTimeout(pauseTimer); pauseTimer = setTimeout(resumeLoads, 8000);
+  }, true);
+  window.addEventListener('pageshow', e => { if (e.persisted) resumeLoads(); });
 
   async function cachedClip(url) {
     try {
@@ -383,11 +460,11 @@ function mountScrollWorld(container, config) {
     } catch (e) {}
   }
 
-  /* Streams the file so the gate can show real progress and the speed can be
-     measured while it arrives. A full-quality download that is clearly too slow
+  /* Streams the file so the speed can be measured while it arrives. A full-quality download that is clearly too slow
      for the reader to wait on is abandoned for the light one. */
   async function download(s, url, mayDowngrade) {
     const ctl = ('AbortController' in window) ? new AbortController() : null;
+    s.ctl = ctl;
     const t0 = performance.now();
     s.lastByteAt = Date.now();
     // A connection that goes silent is cut, so the queue's retry takes over
@@ -396,7 +473,7 @@ function mountScrollWorld(container, config) {
       if (Date.now() - s.lastByteAt > STALL_MS) { try { ctl && ctl.abort(); } catch (e) {} }
     }, 2000);
     try {
-    const r = await fetch(url, ctl ? { signal: ctl.signal } : {});
+    const r = await fetch(url, Object.assign({ priority: 'low' }, ctl ? { signal: ctl.signal } : {}));
     if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
     const total = +r.headers.get('content-length') || 0;
     s.total = total; s.got = 0; s.lastByteAt = Date.now();
@@ -409,7 +486,6 @@ function mountScrollWorld(container, config) {
       const { done, value } = await reader.read();
       if (done) break;
       parts.push(value); s.got += value.length; s.lastByteAt = Date.now();
-      if (gateSeg === s) paintGate();
       const ms = performance.now() - t0;
       if (mayDowngrade && !lite && ms > 1500 && total) {
         const mbps = (s.got * 8) / ms / 1000;
@@ -422,7 +498,7 @@ function mountScrollWorld(container, config) {
       }
     }
     return { blob: new Blob(parts, { type: 'video/mp4' }), ms: performance.now() - t0 };
-    } finally { clearInterval(watchdog); }
+    } finally { clearInterval(watchdog); s.ctl = null; }
   }
 
   async function fetchClip(s) {
@@ -463,7 +539,7 @@ function mountScrollWorld(container, config) {
 
   function attachClip(s, blob, isLite) {
     const v = makeVideo(blob);
-    v.addEventListener('loadedmetadata', () => { s.ready = true; read(); });
+    v.addEventListener('loadedmetadata', () => { s.ready = true; read(); s.cur = s.target; });
     /* Reveal the video (hide the still poster) only once a real frame has
        painted — on iOS a seeked-but-never-played muted video stays blank, so
        hiding the still on metadata alone would flash an empty scene.
@@ -483,7 +559,7 @@ function mountScrollWorld(container, config) {
        for — and where it does not exist, nudge the clip off zero once so the
        existing `seeked` path fires. The nudge is a hair over frame 0, well
        inside `eps`, so the scrub loop leaves it alone. */
-    const reveal = () => s.el.classList.add('has-clip');
+    const reveal = () => { s.painted = true; tryReveal(s); };
     v.addEventListener('seeked', reveal, { once: true });
     if (typeof v.requestVideoFrameCallback === 'function') {
       try { v.requestVideoFrameCallback(reveal); } catch (e) {}
@@ -495,11 +571,25 @@ function mountScrollWorld(container, config) {
     v.addEventListener('loadeddata', () => {
       try { v.pause(); } catch (e) {}
       if (userReady) primeVideo(v);
-      // The gate waits for this, not for metadata: a decoded first frame is what
-      // makes the transition paint instead of the poster.
-      s.frameReady = true; read();
     });
     s.el.appendChild(v); s.video = v; s.hasClip = true; s.isLite = !!isLite;
+  }
+
+  /* A clip that arrives while its room is on screen must not make the room jump.
+     It takes over from the picture only when it shows the same frame (the room's
+     resting view) or while the room is off screen; until then the picture stays. */
+  function tryReveal(s) {
+    if (s.revealed || !s.painted || !s.ready || !s.video || s.video.seeking) return;
+    if (s.visible) {
+      if (Math.abs(s.cur - s.target) > 0.004) return;
+      const dur = s.video.duration || 1, t = s.target * dur, sec = SECTIONS[s.si];
+      const rest = s.kind === 'dive' && sec.showcase != null
+        ? (s.linger ? lingerEase(sec.showcase, s.linger) : sec.showcase) * s.clipEnd * dur : null;
+      if (!(s.stillHold && t <= s.stillHold) && !(rest != null && Math.abs(t - rest) <= 0.05)) return;
+    }
+    s.revealed = true;
+    s.el.classList.add('has-clip');
+    read();
   }
 
   /* Light → full, on a connection measured fast, once nothing else is waiting.
@@ -538,9 +628,9 @@ function mountScrollWorld(container, config) {
 
   let pumpTimer = 0;
   function pump() {
-    if (reduce) return;
+    if (reduce || !clipsOpen || paused) return;
     const ci = currentSeg(), now = Date.now();
-    const cap = lite ? 1 : 2;
+    const cap = 1;
     while (activeLoads < cap) {
       let best = null, bestScore = Infinity;
       for (let i = 0; i < NSEG; i++) {
@@ -557,6 +647,7 @@ function mountScrollWorld(container, config) {
       fetchClip(s)
         .then(() => { s.fails = 0; })
         .catch(() => {
+          if (paused) return;            // stepped aside for a page the reader opened
           s.fails = (s.fails || 0) + 1;
           const wait = Math.min(30000, 1500 * Math.pow(2, s.fails));
           s.retryAt = Date.now() + wait;
@@ -572,58 +663,11 @@ function mountScrollWorld(container, config) {
         upgradeClip(s).catch(() => {}).finally(() => { activeLoads--; pump(); });
       }
     }
-  }
-
-  /* ---- the gate ---- */
-  const gatePill = el('div', 'sw-gate');
-  gatePill.setAttribute('role', 'status'); gatePill.setAttribute('aria-live', 'polite');
-  container.appendChild(gatePill);
-  let gateSeg = null, gateAt = 0, gateMax = Infinity;
-  const EN = () => /^en/i.test(document.documentElement.lang || '');
-  function paintGate() {
-    if (!gateSeg) return;
-    const pct = gateSeg.total ? Math.min(99, Math.round((gateSeg.got || 0) / gateSeg.total * 100)) : null;
-    const num = n => EN() ? String(n) : String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
-    const label = EN() ? 'Preparing the tour' : 'جارٍ تجهيز الجولة';
-    const skip = Date.now() - gateAt > SKIP_AFTER_MS;
-    gatePill.innerHTML = '<i class="sw-gate__spin"></i><span>' + label + (pct != null ? ' ' + num(pct) + (EN() ? '%' : '٪') : '…') + '</span>' +
-      (skip ? '<button type="button" class="sw-gate__skip">' + (EN() ? 'Skip' : 'تخطَّ') + '</button>' : '');
-  }
-  gatePill.addEventListener('click', e => {
-    if (!e.target.closest('.sw-gate__skip') || !gateSeg) return;
-    gateSeg.skipGate = true; read();
-  });
-
-  /* The page ends just before the first segment that cannot be shown yet. The
-     cross-fade into a segment begins `fade` before its start, so the scroll stops
-     there: the room being left stays on its last frame, and the next room's
-     poster never starts to show. */
-  function applyGate(y, fade) {
-    let g = null;
-    if (!reduce) {
-      for (let i = 0; i < NSEG; i++) {
-        const s = SEGMENTS[i];
-        if (s.dead || s.skipGate || sceneReady(s)) continue;
-        // A download that has gone silent, or keeps failing, releases its room.
-        const stalled = s.lastByteAt && Date.now() - s.lastByteAt > STALL_MS;
-        if ((s.fails || 0) >= 3 || stalled) { s.skipGate = true; continue; }
-        g = s; break;
-      }
+    // Every transition is in: the remaining original pictures, then the sideways tour.
+    if (!activeLoads && !SEGMENTS.some(s => wantsClip(s) && !s.hasClip)) {
+      SEGMENTS.filter(s => !s.dead).reduce((p, s) => p.then(() => useOriginal(s)), Promise.resolve()).then(warmLandscape);
     }
-    const max = g ? Math.max(0, g.start - fade) : Infinity;
-    if (g !== gateSeg) { gateSeg = g; gateAt = Date.now(); }
-    if (max !== gateMax) {
-      gateMax = max;
-      track.style.height = (g ? Math.min(max + vh, fullHeight()) : fullHeight()) + 'px';
-      document.documentElement.classList.toggle('sw-gated', !!g);
-    }
-    // Shown only to a reader actually waiting at the gate, not to one far above it.
-    const waiting = !!g && y >= max - 2;
-    gatePill.classList.toggle('is-on', waiting);
-    if (waiting) paintGate();
   }
-  // Keeps "skip" appearing, and a stalled download releasing, even with no scroll.
-  setInterval(() => { if (gateSeg) read(); }, 1000);
 
   // Kept as the name the rest of the engine uses; the queue does the work now.
   function loadClip() { pump(); }
@@ -634,7 +678,7 @@ function mountScrollWorld(container, config) {
      clips, none of which a portrait phone otherwise fetches. Downloading them
      only at the moment of the turn made the sideways view slow to appear.
 
-     So once the portrait page has settled, the three rooms' desktop stills are
+     So once the portrait tour itself is fully in, the three rooms' desktop stills are
      attached (they download while hidden) and their landscape clips are fetched
      one at a time, at low priority, straight into the clip cache. A turn then
      finds everything on the device: fetchClip() reads the cache, or waits for a
@@ -642,21 +686,16 @@ function mountScrollWorld(container, config) {
      (and the images' HTTP cache) keeps it all for later visits too.
      Skipped on data-saver / 2G connections and with reduced motion. */
   let landscapeWarmed = false;
-  function attachDesktopStills() {
-    SEGMENTS.forEach(s => {
-      if (s.dead || !s.still || !s.img || s.img.getAttribute('src')) return;
-      s.img.loading = 'eager';           // a lazy image that is display:none may never load
-      s.img.src = s.still;
-    });
-  }
   function warmLandscape() {
-    if (landscapeWarmed || reduce || !coarse || !portraitMQ.matches) return;
+    if (landscapeWarmed || paused || reduce || !coarse || !portraitMQ.matches) return;
     if (netInfo && (netInfo.saveData || /(^|-)2g$/.test(netInfo.effectiveType || ''))) return;
     landscapeWarmed = true;
-    attachDesktopStills();
+    attachStills(true);
+    const ctl = warmCtl = ('AbortController' in window) ? new AbortController() : null;
     const rooms = SEGMENTS.filter(s => s.stillM && !s.portraitOnly && clipSrc(s));
     (async () => {
       for (const s of rooms) {
+        if (paused) { landscapeWarmed = false; return; }   // picked up again by pump()
         if (s.hasClip || s.loading) continue;
         const src = clipSrc(s);
         if (await cachedClip(src) || (LITE_ON && await cachedClip(liteOf(src)))) continue;
@@ -664,7 +703,7 @@ function mountScrollWorld(container, config) {
         s.prefetch = (async () => {
           for (const url of urls) {
             try {
-              const r = await fetch(url, { priority: 'low' });
+              const r = await fetch(url, Object.assign({ priority: 'low' }, ctl ? { signal: ctl.signal } : {}));
               if (!r.ok) continue;
               await keepClip(url, await r.blob());
               return;
@@ -675,22 +714,6 @@ function mountScrollWorld(container, config) {
       }
     })();
   }
-  // Start once the portrait page has loaded and gone quiet.
-  function scheduleWarmLandscape() {
-    if (!coarse) return;
-    const go = () => setTimeout(() => {
-      if ('requestIdleCallback' in window) requestIdleCallback(warmLandscape, { timeout: 4000 });
-      else warmLandscape();
-    }, 2500);
-    if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true });
-  }
-  scheduleWarmLandscape();
-  // Turned sideways before the warm-up ran: the desktop stills are needed now.
-  const onLandscapeTurn = () => { if (coarse && !portraitMQ.matches) attachDesktopStills(); };
-  if (portraitMQ.addEventListener) portraitMQ.addEventListener('change', onLandscapeTurn);
-  else if (portraitMQ.addListener) portraitMQ.addListener(onLandscapeTurn);
-  onLandscapeTurn();
-
   /* ---- outro: fade the last leg out and hand off to another page ----------
      config.outro = { href, from }. Across the last section, `from`..1 of its
      scroll drives a full-bleed fade to the page colour; when it completes, the
@@ -808,7 +831,19 @@ function mountScrollWorld(container, config) {
     const fade = (portrait ? 0.5 : CROSSFADE) * vh;
     let ci = 0;
     for (let i = 0; i < NSEG; i++) if (y >= SEGMENTS[i].start) ci = i;
-    applyGate(y, fade);
+    /* A seam whose clip is not in yet has no matching frames to cut on, so there
+       the next picture dissolves in ON TOP of the one being left. */
+    const softFade = (portrait ? 0.5 : 0.35) * vh;
+    const live = SEGMENTS.filter(s => !s.dead);
+    live.forEach((s, k) => { s.softIn = k > 0 && (lacksClip(s) || lacksClip(live[k - 1])); });
+    live.forEach((s, k) => { s.softOut = k + 1 < live.length && live[k + 1].softIn; });
+    /* Never while the room being left is at its resting view: the kitchen rests at
+       0.92, and a full-width dissolve had the laundry half over it. */
+    const softInto = live.map((s, k) => {
+      const p = live[k - 1], rest = p && p.kind === 'dive' ? SECTIONS[p.si].showcase : null;
+      return rest == null ? softFade : Math.max(1, Math.min(softFade, (1 - rest) * (p.end - p.start) * 0.9));
+    });
+    live.forEach((s, k) => { s.fadeIn = s.softIn ? softInto[k] : fade; s.fadeOut = s.softOut ? softInto[k + 1] : fade; });
 
     for (let i = 0; i < NSEG; i++) {
       const s = SEGMENTS[i];
@@ -817,33 +852,25 @@ function mountScrollWorld(container, config) {
       s.target = (s.linger ? lingerEase(local, s.linger) : local) * s.clipEnd;
       let outside = 0;
       if (y < s.start) outside = s.start - y; else if (y > s.end) outside = y - s.end;
-      let op = smooth(1 - outside / fade);
+      let op = smooth(1 - outside / (y < s.start ? s.fadeIn : s.fadeOut));
       // An <img> that has not arrived paints nothing, so fading one in is fading
       // the screen OUT. Keep an unloaded portrait scene at zero and let the
       // hold-over below decide what stays on screen instead.
-      if (portrait && s.mimg && !s.mready) op = 0;
+      if (!pictureReady(s)) op = 0;
       s.el.style.opacity = op; s.visible = op > 0.001;
       if (s.pendingUpgrade && !s.visible) swapUpgraded(s);
-      s.el.style.zIndex = (i === ci) ? '120' : String(100 + Math.round(op * 10));
-      if (!s.hasClip || !s.ready) {
+      s.el.style.zIndex = (i === ci) ? '120' : (s.softIn && y < s.start && op > 0) ? '121' : String(100 + Math.round(op * 10));
+      if (!s.revealed) {
         // '' not 'none': in portrait this element is a CONNECTOR's poster, and the
         // stylesheet's punch-in (--sw-mzoom) has to reach it. An inline 'none'
         // would win the cascade and leave the poster un-zoomed under a zoomed
         // clip — the scene would jump the moment the walk decoded.
         if (portrait) { s.img.style.transform = ''; }
         else {
-          /* The poster's ken-burns starts at IDENTITY, so the still and the clip
-             frame it stands in for are laid out the same way and the swap to
-             video is invisible. It used to start at `translateX(2vw) scale(1.03)`
-             — a constant offset the video never had — so the moment a clip
-             painted, the whole room jumped sideways by 2vw and shrank by 3%,
-             taking every marker with it (measured: 13–76px per marker). That is
-             what made the living room look like it "settled into place" a beat
-             after opening. The 2vw came from `stageX`, a leftover from a stage
-             that used to be inset; .sw-stage is `inset:0` now, so there was
-             nothing left for it to compensate for. */
-          const sc = reduce ? 1 : 1 + local * 0.14;
-          s.img.style.transform = `scale(${sc.toFixed(3)})`;
+          /* No zoom on the picture: it is the clip's own resting frame, so laid
+             out identically the hand-over is invisible and every marker stays
+             on its appliance whether the room is a picture or a clip. */
+          s.img.style.transform = 'none';
         }
       }
     }
@@ -855,14 +882,13 @@ function mountScrollWorld(container, config) {
        nearest room that IS loaded at full opacity underneath until the real one
        is ready (its `load` handler calls read() again). The cost of a slow
        connection becomes a late transition instead of an empty screen.
-       Only the portrait path needs this: everywhere else the desktop still is
-       already painted under the video and covers the same gap. */
-    if (portrait) {
+       */
+    {
       const cur = SEGMENTS[ci];
-      if (cur && cur.mimg && !cur.mready) {
+      if (cur && !pictureReady(cur)) {
         let hold = null;
-        for (let i = ci - 1; i >= 0 && !hold; i--) if (SEGMENTS[i].mready) hold = SEGMENTS[i];
-        for (let i = ci + 1; i < NSEG && !hold; i++) if (SEGMENTS[i].mready) hold = SEGMENTS[i];
+        for (let i = ci - 1; i >= 0 && !hold; i--) if (!SEGMENTS[i].dead && pictureReady(SEGMENTS[i])) hold = SEGMENTS[i];
+        for (let i = ci + 1; i < NSEG && !hold; i++) if (!SEGMENTS[i].dead && pictureReady(SEGMENTS[i])) hold = SEGMENTS[i];
         if (hold) { hold.el.style.opacity = 1; hold.visible = true; hold.el.style.zIndex = '119'; }
       }
     }
@@ -978,7 +1004,8 @@ function mountScrollWorld(container, config) {
     for (let i = 0; i < NSEG; i++) {
       const s = SEGMENTS[i];
       if (s.dead || !s.hasClip || !s.ready || !s.video) continue;
-      if (s.stillHold) holdStill(s);
+      if (!s.revealed) tryReveal(s);
+      if (s.stillHold && s.revealed) holdStill(s);
       // Never queue a seek while the decoder is still resolving the last one.
       // On phones a fast flick would otherwise pile up seeks and freeze the clip;
       // cur keeps lerping, so we snap to the latest target the moment it's free.
@@ -995,6 +1022,37 @@ function mountScrollWorld(container, config) {
     // blank screen. This loop always runs, and readOutro() skips repeat writes.
     if (OUTRO && !outroFired) readOutro(window.scrollY || window.pageYOffset);
     requestAnimationFrame(raf);
+  }
+
+  /* ---- room buttons before the transitions are in ----
+     canFly: every clip between here and there can play, so glide. Otherwise
+     cutTo(): the room's picture dissolves in over the view, the scroll moves
+     underneath it, and it lifts off the identical room below. */
+  function canFly(from, to) {
+    const at = y => { let k = 0; SEGMENTS.forEach((s, i) => { if (!s.dead && y >= s.start) k = i; }); return k; };
+    const a = at(from), b = at(to);
+    if (a === b) return true;
+    for (let i = Math.min(a, b); i <= Math.max(a, b); i++) if (!SEGMENTS[i].dead && lacksClip(SEGMENTS[i])) return false;
+    return true;
+  }
+  let cutGhost = null;
+  function cutTo(top, si) {
+    const s = SECTIONS[si]._seg;
+    if (cutGhost) { cutGhost.remove(); cutGhost = null; }
+    const land = () => { window.scrollTo(0, top); read(); s.cur = s.target; };
+    const pic = portraitMQ.matches && s.mimg ? s.mimg : s.img;
+    if (reduce || !pic.naturalWidth || !pic.animate) { land(); return; }
+    const g = cutGhost = el('div', 'sw-scene' + (pic === s.mimg ? ' sw-scene--m' : ''));
+    const copy = el('img', pic.className); copy.alt = ''; copy.decoding = 'sync'; copy.src = pic.currentSrc || pic.src;
+    g.appendChild(copy); g.style.zIndex = '130'; g.style.opacity = '1'; stage.appendChild(g);
+    g.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }).onfinish = () => {
+      if (cutGhost !== g) return;
+      land();
+      setTimeout(() => {
+        if (cutGhost !== g) return;
+        g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).onfinish = () => { g.remove(); if (cutGhost === g) cutGhost = null; };
+      }, 120);
+    };
   }
 
   // iOS needs a user gesture before a muted video will decode/paint reliably. On the
@@ -1035,13 +1093,14 @@ function mountScrollWorld(container, config) {
 
   // SADKO extension: expose enough state for companion layers (hotspots).
   const api = { sections: SECTIONS, segments: SEGMENTS, isMobile, relayout: layout,
+    canFly, cutTo, picturesReady,
     // QA: the hand-off is invisible until it fires, so expose why it has not.
     outroState: () => ({ on: !!OUTRO, from: outroFrom, t: outroT,
                          armed: outroArmed, fired: outroFired, lastY: lastY }),
-    // QA: what each transition is doing and why the page may be holding.
-    loadState: () => ({ lite, speedKnown, gate: gateSeg ? SEGMENTS.indexOf(gateSeg) : null, gateMax,
-      segs: SEGMENTS.map((s, i) => ({ i, kind: s.kind, wants: wantsClip(s), ready: sceneReady(s), lite: !!s.isLite,
-        got: s.got || 0, total: s.total || 0, fails: s.fails || 0, skip: !!s.skipGate })) }) };
+    // QA: what each picture and transition is doing.
+    loadState: () => ({ lite, speedKnown, picturesIn, clipsOpen, paused,
+      segs: SEGMENTS.map((s, i) => ({ i, kind: s.kind, wants: wantsClip(s), picture: pictureReady(s), clip: s.hasClip, revealed: s.revealed, lite: !!s.isLite,
+        got: s.got || 0, total: s.total || 0, fails: s.fails || 0 })) }) };
 
   // ---- helpers ----
   function el(tag, cls) { const n = document.createElement(tag); if (cls) n.className = cls; return n; }
@@ -1107,14 +1166,8 @@ function injectCSS() {
   .sw-topcta{text-decoration:none;font-weight:600;font-size:.9rem;color:#fff;background:var(--sw-ink);padding:10px 20px;border-radius:999px;white-space:nowrap;}
   .sw-stage{position:fixed;inset:0;z-index:10;pointer-events:none;}
   .sw-scene{position:absolute;inset:0;opacity:0;overflow:hidden;will-change:opacity;}
-  .sw-gate{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 104px);transform:translate(-50%,12px);z-index:400;display:flex;align-items:center;gap:10px;padding:9px 16px;border-radius:999px;background:rgba(255,255,255,.86);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 6px 24px rgba(36,29,43,.16);font:600 14px/1.2 var(--sw-font-body);color:var(--sw-ink);opacity:0;pointer-events:none;transition:opacity .25s ease,transform .25s ease;white-space:nowrap;}
-  .sw-gate.is-on{opacity:1;transform:translate(-50%,0);pointer-events:auto;}
-  .sw-gate__spin{width:14px;height:14px;border-radius:50%;border:2px solid color-mix(in srgb,var(--sw-accent) 30%,transparent);border-top-color:var(--sw-accent);animation:sw-spin .8s linear infinite;}
-  .sw-gate__skip{margin-inline-start:4px;border:0;background:transparent;color:var(--sw-accent);font:700 13px/1 var(--sw-font-body);cursor:pointer;padding:4px 2px;text-decoration:underline;}
-  @keyframes sw-spin{to{transform:rotate(360deg)}}
-  html.sw-gated .sk-foot{display:none !important;}
   .sw-scene__video,.sw-scene__still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 42%;z-index:1;}
-  .sw-scene__still{will-change:transform;} .sw-scene.has-clip .sw-scene__still{opacity:0;}
+  .sw-scene.has-clip .sw-scene__still{opacity:0;} .sw-scene:not(.has-clip) .sw-scene__video{opacity:0;}
   .sw-scene__bg{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;}
   /* Portrait-phone scene image: hidden on desktop, shown (whole, letterboxed) in
      the portrait block below where it replaces the video/desktop-still entirely. */

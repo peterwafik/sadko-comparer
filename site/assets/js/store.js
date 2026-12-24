@@ -59,9 +59,13 @@
         // without pretending we have a live alerting backend.
         priceAtSave: p.price, targetPrice: null,
       }, extra || {}));
+      if (window.skEmit) window.skEmit('save', { id: String(p.id) });
       return write(K.saved, list);
     },
-    remove(id) { return write(K.saved, saved.all().filter(x => x.id !== String(id))); },
+    remove(id) {
+      if (window.skEmit && saved.has(id)) window.skEmit('unsave', { id: String(id) });
+      return write(K.saved, saved.all().filter(x => x.id !== String(id)));
+    },
     toggle(p) { return saved.has(p.id) ? (saved.remove(p.id), false) : (saved.add(p), true); },
     setTarget(id, price) {
       const list = saved.all();

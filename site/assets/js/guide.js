@@ -398,7 +398,7 @@ function mountGuide(container, api, sections) {
   let seen = false;
   try { seen = !!localStorage.getItem(GUIDE_KEY); } catch (e) {}
   const startTour = () => {
-    if (seen || params.has('spots')) return;
+    if (seen || params.has('spots') || params.has('skheat')) return;
     try { localStorage.setItem(COACH_KEY, '1'); } catch (e) {}   // tour replaces the toast
     /* Seen as soon as it is shown, not only when closed: a visitor who
        reloads, taps a marker or leaves mid-tour must not get it again.

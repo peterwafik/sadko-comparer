@@ -172,6 +172,7 @@ export async function openCatalogAdmin(file) {
     async log(actor, action, target, detail) {
       try { await q.addAudit.run(now(), actor || null, action, target == null ? null : String(target), detail ? JSON.stringify(detail).slice(0, 2000) : null); } catch (e) {}
     },
+    async auditCounts(from, to) { return db.prepare('SELECT action, COUNT(*) AS n FROM audit WHERE at >= ? AND at < ? GROUP BY action').all(from, to); },
     async audit(limit) { return q.recentAudit.all(Math.min(500, Math.max(1, limit || 50))); },
 
     close() { db.close(); },

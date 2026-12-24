@@ -32,7 +32,7 @@ const MIGRATIONS = [{
   );`,
 }];
 
-const KEEP_DAYS = 180;
+const KEEP_DAYS = 400, KEEP_CLICKS = 180;   // page views: a full year for the yearly report; clicks (heat maps) are far more rows
 export const DEVICES = ['phone', 'tablet', 'desktop'];
 const ACTS = ['search', 'search0', 'phone', 'whatsapp'];     // search0: a search that found nothing
 // Pages that show a person's own things: counted, but never where they click.
@@ -116,7 +116,7 @@ export async function openBehaviour(db) {
     async prune() {
       const cut = new Date(Date.now() - KEEP_DAYS * 86400000).toISOString();
       await db.prepare('DELETE FROM page_views WHERE at < ?').run(cut);
-      await db.prepare('DELETE FROM clicks WHERE at < ?').run(cut);
+      await db.prepare('DELETE FROM clicks WHERE at < ?').run(new Date(Date.now() - KEEP_CLICKS * 86400000).toISOString());
       await db.prepare('DELETE FROM acts WHERE day < ?').run(cut.slice(0, 10));
     },
 
@@ -129,13 +129,18 @@ export async function openBehaviour(db) {
       return cur;
     },
     /* searches that found nothing, with how often each was tried */
-    async noResults(days) {
-      const rows = await q.actsSince.all(since(days).slice(0, 10), new Date().toISOString().slice(0, 10)), sum = k => rows.filter(r => r.kind === k).reduce((n, r) => n + r.n, 0);
+    async noResults(days) { return api.noResultsBetween(since(days), new Date().toISOString()); },
+    async firstView() { return (await q.first.get()).at || null; },
+    async noResultsBetween(from, till) {
+      const rows = await q.actsSince.all(from.slice(0, 10), till.slice(0, 10)), sum = k => rows.filter(r => r.kind === k).reduce((n, r) => n + r.n, 0);
       return { rows: rows.filter(r => r.kind === 'search0').slice(0, 50).map(r => ({ key: r.key, n: r.n })), none: sum('search0'), all: sum('search') };
     },
     async reportWindow(days, back) {
-      const end = Date.now() - back * 86400000, till = new Date(end).toISOString();
-      const from = new Date(end - Math.min(365, Math.max(1, Math.round(Number(days) || 30))) * 86400000).toISOString(), recent = new Date(Date.now() - 5 * 60000).toISOString();
+      const end = Date.now() - back * 86400000;
+      return api.between(new Date(end - Math.min(365, Math.max(1, Math.round(Number(days) || 30))) * 86400000).toISOString(), new Date(end).toISOString());
+    },
+    async between(from, till) {
+      const recent = new Date(Date.now() - 5 * 60000).toISOString();
       const [rows, live, liveAll, acts] = await Promise.all([q.views.all(from, till), q.live.all(recent), q.liveAll.get(recent), q.actsSince.all(from.slice(0, 10), till.slice(0, 10))]);
       const pages = new Map(), dev = {}, browser = {}, sessions = new Map(), fresh = new Set(), people = new Set();
       const hours = Array(24).fill(0), week = Array(7).fill(0);

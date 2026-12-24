@@ -214,6 +214,8 @@ export function openEcwidApi({ storeId, token, fetchImpl, retries = 3, baseDelay
     /* One page of orders, newest first, for the orders desk. */
     listOrders: ({ offset = 0, limit = 30, keywords, fulfillmentStatus, paymentStatus } = {}) =>
       call('/orders' + qs({ offset, limit, keywords, fulfillmentStatus, paymentStatus, sortBy: 'DATE_DESC' })),
+    /* every order placed in a stretch of time (unix seconds), for the reports */
+    ordersBetween: (createdFrom, createdTo) => pageAll('/orders', { params: { createdFrom, createdTo } }),
     listCustomers: ({ offset = 0, limit = 30, keyword } = {}) =>
       call('/customers' + qs({ offset, limit, keyword, sortBy: 'REGISTERED_DATE_DESC' })),
 

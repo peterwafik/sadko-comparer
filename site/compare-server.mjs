@@ -64,6 +64,8 @@ import { openAnalytics, EVENT_TYPES, FUNNEL_STAGES } from './engine/analytics.mj
 import { openBehaviour } from './engine/behaviour.mjs';
 import { openAlerts } from './engine/alerts.mjs';
 import { productInsights } from './engine/insights.mjs';
+import { KINDS as REPORT_KINDS, periodOf, slimOrder, buildReport } from './engine/report.mjs';
+import { openReportArchive } from './engine/report-archive.mjs';
 import { googleInsights } from './engine/google-insights.mjs';
 import { marketingTags } from './engine/marketing-tags.mjs';
 /* Ecwid — design: docs/superpowers/specs/2026-09-15-ecwid-integration-design.md
@@ -1822,6 +1824,7 @@ export function ready() {
     ]);
     if (ANALYTICS) BEHAVIOUR = await open('behaviour', () => openBehaviour(ANALYTICS.raw));
     if (ANALYTICS) ALERTS = await open('alerts', () => openAlerts(ANALYTICS.raw));
+    if (ANALYTICS) REPORTS = await open('reports', () => openReportArchive(ANALYTICS.raw));
     /* Ad folders set up from the admin portal (the env still wins). */
     await loadAdFolderSettings();
   })();
@@ -1992,7 +1995,7 @@ async function contentText(name) {
 
 let ANALYTICS = null;
 function analytics() { return ANALYTICS || false; }
-let BEHAVIOUR = false, ALERTS = false;
+let BEHAVIOUR = false, ALERTS = false, REPORTS = false;
 const GOOGLE = googleInsights(process.env);
 
 /* The STATIC seed catalogue: the July scrape, cached in memory and re-read only
@@ -2575,6 +2578,37 @@ async function insightCatalogue() {
   const all = st ? (await st.allProducts()).filter(p => !isAdProduct(p)) : [];
   return all.length ? all : await baseCatalog();
 }
+/* Everything the owner's report covers (engine/report.mjs), read from each store.
+   A part that cannot be read comes back null and the report says so. */
+async function reportData(kind, back) {
+  const P = periodOf(kind, back), safe = p => Promise.resolve(p).then(v => v, e => { console.warn('[report]', e && e.message); return null; });
+  const iso = t => new Date(t).toISOString(), an = analytics() || null, api = ecwidApi(), TK = adminTickets() || null;
+  const [from, to, pf, pt] = [P.from, P.to, P.prevFrom, P.prevTo], sec = t => Math.floor(t / 1000);
+  const ecwid = (a, b) => (api && api.configured ? safe(api.ordersBetween(sec(a), sec(b) - 1).then(l => l.filter(o => o.paymentStatus !== 'INCOMPLETE').map(slimOrder))) : null);
+  const span = async (a, b) => {
+    if (!an) return null;
+    const [traffic, raw, visits, checkouts] = await Promise.all([an.trafficWindow((b - a) / 86400000, b), an.productsBetween(a, b), an.visitsBetween(a, b), an.people('checkout_start', a, b)]);
+    return { traffic, raw, visits, checkouts };
+  };
+  const messages = async () => (await msgDb()).prepare('SELECT kind, status, created_at AS at FROM messages WHERE created_at < ?').all(iso(to));
+  const accountsNew = async () => { const l = await accounts().listUsersAdmin(), at = u => Date.parse(u.createdAt || u.created_at || ''); return { now: l.filter(u => at(u) >= from && at(u) < to).length, prev: l.filter(u => at(u) >= pf && at(u) < pt).length, total: l.filter(u => at(u) < to).length }; };
+  const [orders, prevOrders, now, prev, firsts, behaviour, prevBehaviour, firstView, searches, catalogue, tickets, msgs, users, changes, problems, coupons] = await Promise.all([
+    ecwid(from, to), ecwid(pf, pt), safe(span(from, to)), safe(span(pf, pt)), an ? safe(an.firsts()) : null,
+    BEHAVIOUR ? safe(BEHAVIOUR.between(iso(from), iso(to))) : null, BEHAVIOUR ? safe(BEHAVIOUR.between(iso(pf), iso(pt))) : null, BEHAVIOUR ? safe(BEHAVIOUR.firstView()) : null,
+    BEHAVIOUR ? safe(BEHAVIOUR.noResultsBetween(iso(from), iso(to))) : null, safe(insightCatalogue()), TK ? safe(TK.history(iso(to))) : null, safe(messages()), safe(accountsNew()),
+    safe(catalogAdmin().auditCounts(iso(from), iso(to))), ALERTS ? safe(ALERTS.problemsBetween(iso(from), iso(to))) : null, api && api.configured ? safe(api.listCoupons()) : null]);
+  const st = ecwidStore(), categories = Object.fromEntries(((st && await safe(st.allCategories())) || []).map(c => [String(c.id), c.name || c.title || '']));
+  const parts = { orders: !api || !api.configured || (orders && prevOrders), visits: !an || (now && prev && firsts), behaviour: !BEHAVIOUR || (behaviour && prevBehaviour && searches), products: catalogue && catalogue.length, tickets: !TK || tickets, messages: msgs, accounts: users, changes, problems: !ALERTS || problems };
+  const gaps = Object.keys(parts).filter(k => !parts[k]);
+  return Object.assign({ gaps }, buildReport({ period: P, categories, orders, prevOrders, now, prev, firsts, behaviour, prevBehaviour, firstView, searches, catalogue: catalogue || [], tickets, messages: msgs, users, changes, problems, coupons }));
+}
+/* Keeps a copy of every report whose period has ended (engine/report-archive.mjs). */
+async function saveReports() {
+  const r = await REPORTS.saveDue(reportData);
+  if (r.saved.length) console.log('[report] saved: ' + r.saved.join(', '));
+  if (r.waiting.length) console.warn('[report] not saved yet, will try again: ' + r.waiting.join('; '));
+  return r;
+}
 async function currentAlerts() {
   const st = ecwidStore(); let store = null;
   if (st) {
@@ -2747,6 +2781,7 @@ export async function maintenance({ full = true } = {}) {
   }
   const db = accounts();
   if (db) await step('sweep', () => db.sweep());
+  if (REPORTS) await step('reportsSaved', saveReports);          // before anything old is deleted
   const an = analytics();
   if (an && an.prune) await step('analyticsPruned', () => an.prune());
   if (BEHAVIOUR) await step('behaviourPruned', () => BEHAVIOUR.prune());
@@ -4549,6 +4584,29 @@ export async function handle(req, res) {
         return json(200, { ok: true, ...r, ecwid: ecwidSource().describe() });
       }
 
+      /* ------- the full report: the owner's, because it covers every ticket ------- */
+      if (rest === 'report' && req.method === 'GET') {
+        if (!me.owner) return json(403, { error: 'owner-only', message: lang === 'en' ? 'Only the owner can make the full report.' : 'المالك وحده يمكنه إعداد التقرير الشامل.' });
+        const kind = REPORT_KINDS.includes(u.searchParams.get('kind')) ? u.searchParams.get('kind') : 'month', back = Math.min(520, Math.max(0, Math.round(Number(u.searchParams.get('back'))) || 0));
+        const P = periodOf(kind, back), list = REPORTS ? await REPORTS.list(kind) : [], kept = new Map(list.map(r => [r.first, r.made]));
+        const saved = P.running || !kept.has(P.first) ? null : await REPORTS.get(kind, P.first);
+        /* the periods to choose from: the last year or so, and every saved one before that */
+        const periods = [];
+        for (let b = 0; b <= 520; b++) {
+          const p = b === back ? P : periodOf(kind, b), oldest = list.length ? list[list.length - 1].first : '9999';
+          if (b > Math.max({ week: 12, month: 12, quarter: 4, year: 1 }[kind], back) && p.first < oldest) break;
+          periods.push({ back: b, kind, first: p.first, last: p.last, running: p.running, saved: kept.has(p.first) });
+        }
+        return json(200, Object.assign({}, saved || await reportData(kind, back), { saved: saved ? kept.get(P.first) : null, periods, own: REPORTS ? await REPORTS.note(kind, P.first) : { msg: '', done: '' } }));
+      }
+      /* the owner's own words in a report */
+      if (rest === 'report/note' && req.method === 'PUT') {
+        if (!me.owner) return json(403, { error: 'owner-only' });
+        if (!REPORTS) return json(503, { error: 'unavailable' });
+        const b = await readJson(req, 20000), r = await REPORTS.setNote(b.kind, b.first, b);
+        return json(r.error ? 400 : 200, r);
+      }
+
       /* ------- audit log ------- */
       if (rest === 'audit' && req.method === 'GET')
         return json(200, { audit: await cadm.audit(+u.searchParams.get('limit') || 100) });
@@ -5268,6 +5326,9 @@ SERVER = HTTP_SERVER.listen(PORT, async () => {
   } else if (ECWID_ON) {
     console.log('Ecwid flag is on but no token is configured — serving the seed catalogue');
   }
+  /* Hourly, and once soon after a start, when the store has had time to sync. */
+  const keepReports = () => { if (REPORTS) saveReports().catch(e => console.warn('[report] could not save:', e && e.message)); };
+  setTimeout(keepReports, 3 * 60 * 1000).unref(); setInterval(keepReports, 60 * 60 * 1000).unref();
   if (process.env.SADKO_ALERT_TO) setInterval(() => { mailAlerts().catch(e => console.warn('[alerts] e-mail failed:', e && e.message)); }, 10 * 60 * 1000).unref();
   setInterval(() => { const db = accounts(); if (db) db.sweep().catch(() => {}); }, 10 * 60 * 1000).unref();
 });

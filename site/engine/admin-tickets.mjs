@@ -189,6 +189,13 @@ export async function openAdminTickets(file) {
       return db.prepare(`SELECT ${COLS} FROM tickets ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY updated_at DESC, id DESC LIMIT ${n}`).all(...args);
     },
 
+    /* for the report: every ticket raised before `to`, with its status changes */
+    async history(to) {
+      const [tickets, moves] = await Promise.all([db.prepare('SELECT id,title,type,priority,status,created_at,closed_at FROM tickets WHERE created_at < ? ORDER BY id').all(to),
+        db.prepare("SELECT ticket_id,at,from_value,to_value FROM ticket_events WHERE kind = 'status' AND at < ? ORDER BY id").all(to)]);
+      return { tickets, moves };
+    },
+
     async counts({ owner, email, since }) {
       if (owner) return { new: (await q.nNew.get()).n };
       return { waiting: (await q.nWaiting.get(String(email || '').toLowerCase(), String(since || ''))).n };

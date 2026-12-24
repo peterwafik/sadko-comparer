@@ -258,6 +258,7 @@
      alone) or its own key. The server refuses anything this would hide. */
   const sectionOfPage = p => p.perm || p.key;
   function can(section, write) {
+    if (section === 'owner') return !!(ME && ME.owner);        // the full report
     if (!ME) return false;
     if (ME.role === 'master' || section === 'any') return true;
     if (section === 'master') return false;

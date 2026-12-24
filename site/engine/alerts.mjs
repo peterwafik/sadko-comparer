@@ -86,7 +86,8 @@ export async function openAlerts(db) {
       const c = FAULTS[code] || BLOCKS[code] ? code : status >= 500 ? 'crash' : null;
       if (c) await q.add.run(iso(Date.now()), c);
     },
-    async prune() { await q.prune.run(iso(Date.now() - 60 * DAY)); },
+    async problemsBetween(from, to) { return db.prepare('SELECT code, COUNT(*) AS n FROM order_problems WHERE at >= ? AND at < ? GROUP BY code ORDER BY n DESC').all(from, to); },
+    async prune() { await q.prune.run(iso(Date.now() - 400 * DAY)); },
     async check({ catalogue = [], store = null, now = Date.now() } = {}) {
       const day = iso(now - DAY), last = (await q.last.get()).at || null;
       const [problems, started, bought, seen, recent, visitors] = await Promise.all([q.since.all(day), q.people.get('checkout_start', day), q.people.get('purchase', day), q.seen.all(iso(now - 14 * DAY)),

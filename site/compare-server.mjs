@@ -85,7 +85,7 @@ import { toStorefrontMethods, FALLBACK_METHODS } from './engine/ecwid-payments.m
 import { toStorefrontShipping, rateCard } from './engine/ecwid-shipping.mjs';
 import { sizeClassOf } from './engine/size-class.mjs';
 import { mergeOrders, visibleRemoteOrders, fromEcwidOrder } from './engine/ecwid-customers.mjs';
-import { egyptMobile } from './engine/accounts.mjs';
+import { asciiDigits, egyptMobile } from './engine/accounts.mjs';
 import { validateGuestOrder, guestUserOf, guestCustomerOf } from './engine/guest-orders.mjs';
 import { repriceLines } from './engine/order-pricing.mjs';
 import { resolveCategory, repointCategoryPage, retargetCategoryPage } from './engine/category-alias.mjs';
@@ -3219,19 +3219,23 @@ export async function handle(req, res) {
      Ecwid, and answers with status and tracking only. Every failure gets the
      same "not found", and the per-IP budget is the guest-order one — 6 an hour
      — so an order number cannot be guessed against a phone. */
-  /* Contact + care forms: stored with a reference, then e-mailed if SMTP is set. */
+  /* Contact + care forms, and questions from product pages: stored with a reference, then e-mailed if SMTP is set. */
   if (u.pathname === '/api/messages' && req.method === 'POST') {
     const ip = clientIp(req);
     if (!guestRateOk('msg:' + ip)) return json(429, { error: 'too-many' });
     let b; try { b = await readJson(req, 20_000); } catch (e) { return json(400, { error: 'bad-request' }); }
     const s = (k, n) => String((b && b[k]) || '').replace(/\r/g, '').trim().slice(0, n);
     if (s('website', 200)) return json(200, { ok: true, ref: 'MSG-000000' });
-    const kind = s('kind', 10) === 'care' ? 'care' : 'contact';
+    const kind = ['care', 'question'].includes(s('kind', 10)) ? s('kind', 10) : 'contact';
     const email = s('email', 160), okMail = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[a-z]{2,}$/i.test(email);
-    const m = { kind, name: s('name', 120), phone: s('phone', 40), email: okMail ? email : '',
+    const m = { kind, name: s('name', 120), phone: asciiDigits(s('phone', 40)), email: okMail ? email : '',
       subject: s('subject', 200).replace(/\n/g, ' '), body: s('body', 8000), ip };
     if (m.body.length < 5) return json(400, { error: 'empty' });
     if (m.phone.replace(/\D/g, '').length < 8 && !okMail) return json(400, { error: 'need-contact' });
+    if (kind === 'question') {      // from a product page: staff need to see which product
+      const id = s('product', 20); if (!/^\d{1,15}$/.test(id)) return json(400, { error: 'bad-request' });
+      m.body += '\n\nhttps://sadko-group.com/product?id=' + id;
+    }
     try { return json(200, { ok: true, ref: await saveMessage(m) }); }
     catch (e) { return json(500, { error: 'store-failed' }); }
   }
@@ -5526,7 +5530,7 @@ async function mailMessage(ref, m) {
   const E = process.env, to = String(E.SADKO_MAIL_TO || '').split(',').map(x => x.trim()).filter(Boolean);
   if (!E.SADKO_SMTP_HOST || !E.SADKO_SMTP_USER || !E.SADKO_SMTP_PASS || !to.length) return false;
   const db = await msgDb(), from = E.SADKO_MAIL_FROM || E.SADKO_SMTP_USER;
-  const subject = '[' + ref + '] ' + (m.kind === 'care' ? 'Customer care: ' : 'Contact: ') + (m.subject || '');
+  const subject = '[' + ref + '] ' + (m.kind === 'care' ? 'Customer care: ' : m.kind === 'question' ? 'Product question: ' : 'Contact: ') + (m.subject || '');
   const text = 'Reference: ' + ref + '\nForm: ' + m.kind + '\nReceived: ' + new Date().toISOString() +
     (m.name ? '\nName: ' + m.name : '') + (m.phone ? '\nPhone: ' + m.phone : '') + (m.email ? '\nE-mail: ' + m.email : '') +
     '\n\n' + m.body + '\n';

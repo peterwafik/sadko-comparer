@@ -19,7 +19,7 @@
   const PRIO = { low: ['منخفضة', 'Low'], normal: ['عادية', 'Normal'], high: ['عالية', 'High'], urgent: ['عاجلة', 'Urgent'] };
   const AREA = { products: ['المنتجات', 'Products'], orders: ['الطلبات', 'Orders'], banners: ['البانرات والإعلانات', 'Banners and ads'], coupons: ['الكوبونات', 'Coupons'], delivery: ['التوصيل والدفع', 'Delivery and payment'], shop: ['واجهة المتجر', 'Shop layout'], content: ['محتوى الموقع', 'Site content'], team: ['حسابات الفريق', 'Team accounts'], other: ['أخرى', 'Other'] };
   const DEV = { phone: ['موبايل', 'Phone'], tablet: ['تابلت', 'Tablet'], desktop: ['كمبيوتر', 'Computer'] };
-  const FORM = { contact: ['نموذج التواصل', 'Contact form'], care: ['خدمة العملاء', 'Customer care'] };
+  const FORM = { contact: ['نموذج التواصل', 'Contact form'], care: ['خدمة العملاء', 'Customer care'], question: ['سؤال عن منتج', 'Product question'] };
   const FAULT = { unavailable: ['الطلب كان غير متاح', 'Ordering was unavailable'], crash: ['خطأ فى الموقع', 'Error on the site'] };
   const WEEK = [['السبت', 'Sat'], ['الأحد', 'Sun'], ['الاثنين', 'Mon'], ['الثلاثاء', 'Tue'], ['الأربعاء', 'Wed'], ['الخميس', 'Thu'], ['الجمعة', 'Fri']];
   const SRC = { 'direct / none': ['دخول مباشر', 'Direct (typed or saved link)'], unknown: ['غير معروف', 'Unknown'] };

@@ -16,7 +16,7 @@
 (function () {
   'use strict';
   // Which reviews / questions folds are open, kept across the re-render that follows a submit.
-  const FOLD_OPEN = {}, REVIEWS = {};      // REVIEWS: published reviews by product id
+  const FOLD_OPEN = {}, REVIEWS = {}, QA_SENT = {};      // REVIEWS: published reviews by product id; QA_SENT: reference of the question just sent
 
   /* ---- typical annual consumption models -------------------------------------
      Rule-of-thumb models, not manufacturer figures. Each returns kWh/year and
@@ -576,20 +576,70 @@
     }
 
     function qaPanel(p) {
-      const mine = St.qa.for(p.id);
-      const meta = mine.length
-        ? t(mine.length === 1 ? 'سؤالك فى انتظار الرد' : mine.length + ' أسئلة منك فى انتظار الرد',
-            mine.length === 1 ? 'Your question is awaiting an answer' : mine.length + ' of your questions are awaiting answers')
-        : t('لا توجد أسئلة بعد. اسأل فريق صادكو.', 'No questions yet. Ask the SADKO team.');
-      const body =
-        '<form id="qaForm"><label class="field"><span class="field__l">' + t('سؤالك', 'Your question') + '</span>' +
-          '<textarea class="textarea" name="q" maxlength="400" style="min-height:70px" placeholder="' + t('اكتب سؤالك هنا…', 'Type your question…') + '"></textarea></label>' +
+      /* Sent to SADKO's Customer messages. Questions typed before this only ever
+         stayed on the visitor's own device (St.qa): they are offered again. */
+      const old = St.qa.for(p.id), sent = QA_SENT[p.id];
+      const meta = sent ? t('وصل سؤالك إلى صادكو.', 'Your question reached SADKO.') : t('اكتب سؤالك ويرد عليك فريق صادكو.', 'Write your question and the SADKO team will reply.');
+      const body = sent
+        ? '<div class="note note--soft" role="status" tabindex="-1" id="qaDone">' + t('وصل سؤالك إلى صادكو. رقمه المرجعى ', 'Your question reached SADKO. Its reference number is ') + '<b class="ltr">' + esc(sent) + '</b>' +
+          t('، وسنرد عليك على رقم هاتفك.', '. We will reply on your phone number.') + '</div>' +
+          '<button class="btn btn--quiet btn--sm mt8" type="button" id="qaMore">' + t('اسأل سؤالاً آخر', 'Ask another question') + '</button>'
+        : (old.length ? '<div class="note note--soft">' + t('هذا السؤال كتبته من قبل ولم يصل إلينا. أضف رقم هاتفك وأرسله.', 'You wrote this question before and it did not reach us. Add your phone number and send it.') +
+            ' <button class="btn btn--quiet btn--sm" type="button" id="qaDrop">' + t('احذف', 'Delete') + '</button></div>' : '') +
+        '<form id="qaForm" novalidate><label class="field"><span class="field__l">' + t('سؤالك', 'Your question') + '</span>' +
+          '<textarea class="textarea" name="q" maxlength="1000" style="min-height:70px;font-size:16px" placeholder="' + t('اكتب سؤالك هنا…', 'Type your question…') + '">' + esc(old.length ? old[0].text : '') + '</textarea></label>' +
+          '<label class="field"><span class="field__l">' + t('رقم هاتفك لنرد عليك', 'Your phone number, so we can reply') + '</span>' +
+          '<input class="input" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="40" dir="ltr" style="font-size:16px"></label>' +
+          '<label class="field"><span class="field__l">' + t('اسمك (اختيارى)', 'Your name (optional)') + '</span>' +
+          '<input class="input" name="name" type="text" autocomplete="name" maxlength="120" style="font-size:16px"></label>' +
+          '<input name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" hidden>' +
+          '<p class="small" id="qaStatus" role="status" style="margin:0;font-weight:800"></p>' +
           '<div class="fold__send"><button class="btn btn--teal" type="submit">' + t('أرسل السؤال', 'Send question') + '</button>' +
-            '<span class="tiny muted">' + t('للرد الفورى اتصل على 19140.', 'For an immediate answer call 19140.') + '</span></div></form>' +
-        (mine.length ? '<div class="fold__mine">' + mine.map(q => '<div class="note note--soft mt8">' + esc(q.text) +
-          ' <span class="badge">' + t('فى انتظار الرد', 'awaiting answer') + '</span>' +
-          ' <button class="btn btn--quiet btn--sm" data-delq="' + esc(q.id) + '">' + t('احذف', 'Delete') + '</button></div>').join('') + '</div>' : '');
+            '<span class="tiny muted">' + t('للرد الفورى اتصل على 19140.', 'For an immediate answer call 19140.') + '</span></div></form>';
       return fold('qa', t('اسألنا عن هذا المنتج', 'Ask us about this product'), meta, t('اسأل سؤالاً', 'Ask a question'), body);
+    }
+
+    /* Only the question fold is redrawn, never the whole page. */
+    function redrawQa(p) {
+      const el = root.querySelector('details[data-fold="qa"]'); if (!el) return;
+      FOLD_OPEN.qa = true; el.outerHTML = qaPanel(p);
+      const d = root.querySelector('details[data-fold="qa"]'); d.addEventListener('toggle', () => { FOLD_OPEN.qa = d.open; });
+      wireQa(p);
+    }
+    function wireQa(p) {
+      const d = root.querySelector('details[data-fold="qa"]'), qf = d && d.querySelector('#qaForm'); if (!d) return;
+      const on = (sel, f) => { const b = d.querySelector(sel); if (b) b.addEventListener('click', f); };
+      on('#qaMore', () => { delete QA_SENT[p.id]; redrawQa(p); });
+      on('#qaDrop', () => { const o = St.qa.for(p.id)[0]; if (o) St.qa.remove(p.id, o.id); redrawQa(p); });
+      if (!qf) return;
+      const el = qf.elements, st = qf.querySelector('#qaStatus'), btn = qf.querySelector('button[type=submit]');
+      /* a signed-in customer's own name and phone, never over what they typed */
+      const fill = async () => {
+        if (!window.skAuth) return;
+        try { const u = await window.skAuth.me(); if (!u) return; if (!el.phone.value) el.phone.value = u.phone || ''; if (!el.name.value) el.name.value = u.name || ''; } catch (e) {}
+      };
+      if (d.open) fill(); else d.addEventListener('toggle', fill, { once: true });
+      let busy = false;
+      qf.addEventListener('submit', async e => {
+        e.preventDefault(); if (busy) return;
+        const stop = (input, m) => { st.style.color = '#A32020'; st.textContent = m; if (input) { input.setAttribute('aria-invalid', 'true'); input.focus(); } };
+        el.q.removeAttribute('aria-invalid'); el.phone.removeAttribute('aria-invalid');
+        const q = el.q.value.trim(), phone = el.phone.value.trim(), old = St.qa.for(p.id)[0];
+        if (q.length < 5) return stop(el.q, t('اكتب سؤالك أولاً.', 'Please write your question first.'));
+        if (phone.replace(/[^0-9٠-٩۰-۹]/g, '').length < 8) return stop(el.phone, t('اكتب رقم هاتف صحيحاً حتى نرد عليك.', 'Enter a valid phone number so we can reply.'));
+        busy = true; btn.disabled = true; st.style.color = ''; st.textContent = t('جارٍ الإرسال…', 'Sending…');
+        let r = null, j = {};
+        try { r = await fetch('/api/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ kind: 'question', product: String(p.id), subject: p.title, body: q, phone, name: el.name.value.trim(), website: el.website.value }) }); j = await r.json(); } catch (x) {}
+        busy = false; btn.disabled = false;
+        if (r && r.ok && j.ref) {
+          if (old) St.qa.remove(p.id, old.id);
+          QA_SENT[p.id] = j.ref; redrawQa(p);
+          const done = root.querySelector('#qaDone'); if (done) done.focus({ preventScroll: true });
+        } else if (j.error === 'need-contact') stop(el.phone, t('اكتب رقم هاتف صحيحاً حتى نرد عليك.', 'Enter a valid phone number so we can reply.'));
+        else if (j.error === 'too-many') stop(null, t('رسائل كثيرة من هذا الاتصال. من فضلك اتصل على 19140.', 'Too many messages from this connection. Please call 19140.'));
+        else stop(null, t('لم يُرسَل السؤال. حاول مرة أخرى أو اتصل على 19140.', 'The question was not sent. Try again or call 19140.'));
+      });
     }
 
     /* ---- related guides ---- */
@@ -673,13 +723,7 @@
       root.querySelectorAll('details[data-fold]').forEach(d => d.addEventListener('toggle', () => { FOLD_OPEN[d.dataset.fold] = d.open; }));
       loadReviews(p);
 
-      const qf = $('#qaForm');
-      qf && qf.addEventListener('submit', e => {
-        e.preventDefault();
-        const v = new FormData(qf).get('q');
-        if (String(v || '').trim()) { St.qa.ask(p.id, v); render(p, s, peers); }
-      });
-      root.querySelectorAll('[data-delq]').forEach(b => b.addEventListener('click', () => { St.qa.remove(p.id, b.getAttribute('data-delq')); render(p, s, peers); }));
+      wireQa(p);
     }
   }
 

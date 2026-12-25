@@ -63,9 +63,13 @@ import { openAdminTickets, viewerRole, allowedActions } from './engine/admin-tic
 import { openAnalytics, EVENT_TYPES, FUNNEL_STAGES } from './engine/analytics.mjs';
 import { openBehaviour } from './engine/behaviour.mjs';
 import { openAlerts } from './engine/alerts.mjs';
-import { productInsights } from './engine/insights.mjs';
+import { cleanName, productInsights } from './engine/insights.mjs';
 import { KINDS as REPORT_KINDS, periodOf, slimOrder, buildReport } from './engine/report.mjs';
 import { openReportArchive } from './engine/report-archive.mjs';
+import { createProductQueue } from './engine/product-queue.mjs';
+import { oldLink } from './engine/old-links.mjs';
+import { backupDay } from './engine/backup.mjs';
+import { openOrderCare, cleanReason, isOff, isDelivered, reviewMail } from './engine/order-care.mjs';
 import { googleInsights } from './engine/google-insights.mjs';
 import { marketingTags } from './engine/marketing-tags.mjs';
 /* Ecwid — design: docs/superpowers/specs/2026-09-15-ecwid-integration-design.md
@@ -80,7 +84,8 @@ import { deriveRails, deriveBanners, resolveRailCategories } from './engine/ecwi
 import { toStorefrontMethods, FALLBACK_METHODS } from './engine/ecwid-payments.mjs';
 import { toStorefrontShipping, rateCard } from './engine/ecwid-shipping.mjs';
 import { sizeClassOf } from './engine/size-class.mjs';
-import { mergeOrders, visibleRemoteOrders } from './engine/ecwid-customers.mjs';
+import { mergeOrders, visibleRemoteOrders, fromEcwidOrder } from './engine/ecwid-customers.mjs';
+import { egyptMobile } from './engine/accounts.mjs';
 import { validateGuestOrder, guestUserOf, guestCustomerOf } from './engine/guest-orders.mjs';
 import { repriceLines } from './engine/order-pricing.mjs';
 import { resolveCategory, repointCategoryPage, retargetCategoryPage } from './engine/category-alias.mjs';
@@ -1800,7 +1805,7 @@ let ECWID_STORE = null, ECWID_API = null, ECWID_SYNC = null, ECWID_SOURCE = null
 let READY = null;
 /* Why a store failed to open, for the operator only (see /healthz). */
 const STORE_ERRORS = {};
-export function ready() {
+export function ready({ fresh = true } = {}) {
   if (!READY) READY = (async () => {
     const open = async (label, fn) => {
       try { return await fn(); }
@@ -1822,12 +1827,16 @@ export function ready() {
       /* Admins' requests to the developer (the owner): docs/superpowers/specs/2026-11-24-admin-tickets-design.md */
       open('admin-tickets', () => openAdminTickets(path.join(ROOT, 'data', 'admin-tickets.db'))),
     ]);
+    CARE = (await open('order-care', () => openOrderCare(path.join(ROOT, 'data', 'order-care.db')))) || false;
     if (ANALYTICS) BEHAVIOUR = await open('behaviour', () => openBehaviour(ANALYTICS.raw));
     if (ANALYTICS) ALERTS = await open('alerts', () => openAlerts(ANALYTICS.raw));
     if (ANALYTICS) REPORTS = await open('reports', () => openReportArchive(ANALYTICS.raw));
     /* Ad folders set up from the admin portal (the env still wins). */
     await loadAdFolderSettings();
   })();
+  /* Ecwid's own messages do not wait for the product list to be read again:
+     in a burst they queued behind it and timed out (found 2026-12-24). */
+  if (!fresh) return READY;
   return READY.then(() => ecwidSource().refresh && ecwidSource().refresh());
 }
 
@@ -1965,6 +1974,18 @@ function setCatalogCache(res) {
    one. Not called by the routine poll, which usually finds nothing new. Off
    Vercel there is no CDN and the delete does nothing. A failed delete only
    means the copy is refreshed by the next visit instead. */
+/* Product messages from Ecwid wait in line (engine/product-queue.mjs). */
+let PRODUCT_QUEUE = null;
+function productQueue() {
+  if (!PRODUCT_QUEUE) PRODUCT_QUEUE = createProductQueue({
+    apply: ev => ecwidSync().applyProductEvent(ev),
+    folders: () => (Object.keys(ECWID_AD_FOLDERS).length ? ecwidSync().syncAdFolders() : null),
+    changed: () => catalogueChanged(),
+    onError: e => console.error('[ecwid] webhook product:', e && e.message),
+  });
+  return PRODUCT_QUEUE;
+}
+
 function catalogueChanged() {
   ecwidSource().invalidate();
   if (!ON_VERCEL) return;
@@ -1995,7 +2016,7 @@ async function contentText(name) {
 
 let ANALYTICS = null;
 function analytics() { return ANALYTICS || false; }
-let BEHAVIOUR = false, ALERTS = false, REPORTS = false;
+let BEHAVIOUR = false, ALERTS = false, REPORTS = false, CARE = false;
 const GOOGLE = googleInsights(process.env);
 
 /* The STATIC seed catalogue: the July scrape, cached in memory and re-read only
@@ -2600,7 +2621,41 @@ async function reportData(kind, back) {
   const st = ecwidStore(), categories = Object.fromEntries(((st && await safe(st.allCategories())) || []).map(c => [String(c.id), c.name || c.title || '']));
   const parts = { orders: !api || !api.configured || (orders && prevOrders), visits: !an || (now && prev && firsts), behaviour: !BEHAVIOUR || (behaviour && prevBehaviour && searches), products: catalogue && catalogue.length, tickets: !TK || tickets, messages: msgs, accounts: users, changes, problems: !ALERTS || problems };
   const gaps = Object.keys(parts).filter(k => !parts[k]);
-  return Object.assign({ gaps }, buildReport({ period: P, categories, orders, prevOrders, now, prev, firsts, behaviour, prevBehaviour, firstView, searches, catalogue: catalogue || [], tickets, messages: msgs, users, changes, problems, coupons }));
+  return Object.assign({ gaps }, buildReport({ period: P, categories, orders, prevOrders, now, prev, firsts, behaviour, prevBehaviour, firstView, searches, catalogue: catalogue || [], tickets, messages: msgs, users, changes, problems, coupons, reasons: CARE ? CARE.reasons() : null }));
+}
+
+/* ---- reviews after delivery (engine/order-care.mjs) ---- */
+const REVIEW_PAGE = 'https://sadko-group.com/review#k=';
+/* Orders of the last 60 days that reached the customer, newest first. */
+async function deliveredOrders() {
+  const api = ecwidApi(); if (!CARE || !api || !api.configured) return [];
+  const t = Math.floor(Date.now() / 1000), list = (await api.ordersBetween(t - 60 * 86400, t)).filter(isDelivered);
+  CARE.seen(list.map(o => o.id));
+  return list.sort((a, b) => String(b.createDate).localeCompare(String(a.createDate)));
+}
+const reviewMailOn = () => { const E = process.env; return E.SADKO_REVIEW_MAIL === '1' && !!(E.SADKO_SMTP_HOST && E.SADKO_SMTP_USER && E.SADKO_SMTP_PASS); };
+/* Notes new deliveries and, once SADKO_REVIEW_MAIL=1 and the site's mail
+   account are set, writes to each customer once, three days later. An address
+   on more than three orders is staff's own, typed in for phone orders. */
+async function askForReviews() {
+  const list = await deliveredOrders(); if (!reviewMailOn()) return;
+  const E = process.env, from = E.SADKO_MAIL_FROM || E.SADKO_SMTP_USER, mail = o => String(o.email || '').trim().toLowerCase(), uses = new Map(), done = new Set();
+  for (const o of list) uses.set(mail(o), (uses.get(mail(o)) || 0) + 1);
+  for (const o of list) {
+    const to = mail(o), a = CARE.dueAsk(o.id);
+    if (!a || uses.get(to) > 3 || done.has(to) || !/^[^\s@<>,;"]+@[^\s@<>,;"]+\.[a-z]{2,}$/i.test(to)) continue;
+    const m = reviewMail(REVIEW_PAGE + a.token); done.add(to);
+    await smtpSend({ host: E.SADKO_SMTP_HOST, port: E.SADKO_SMTP_PORT, user: E.SADKO_SMTP_USER, pass: E.SADKO_SMTP_PASS, from, to: [to], data: mailData(from, [to], m.subject, m.text) });
+    CARE.markAsked(o.id, 'email');
+  }
+}
+/* A delivered order for its review page: the products and nothing personal. */
+async function reviewOrder(token) {
+  const a = CARE && CARE.askByToken(token), api = ecwidApi(); if (!a || !api || !api.configured) return null;
+  const o = await api.getOrder(a.order_id); if (!isDelivered(o)) return null;
+  const mine = new Map(CARE.ofOrder(a.order_id).map(r => [r.id, r])), seen = new Set(), lines = [];
+  for (const i of o.items || []) { const id = String(i.productId || ''); if (!id || seen.has(id)) continue; seen.add(id); lines.push({ id, title: cleanName(i.name), image: i.smallThumbnailUrl || i.imageUrl || '', mine: mine.get(id) || null }); }
+  return { orderId: a.order_id, number: o.externalOrderId || String(o.orderNumber || o.id), lines };
 }
 /* Keeps a copy of every report whose period has ended (engine/report-archive.mjs). */
 async function saveReports() {
@@ -2816,7 +2871,7 @@ function adminOrder(o, full = false) {
   };
   if (!full) return out;
   return { ...out,
-    lines: (o.items || []).map(i => ({ productId: i.productId ? String(i.productId) : null, name: i.name, qty: i.quantity, price: i.price,
+    lines: (o.items || []).map(i => ({ productId: i.productId ? String(i.productId) : null, name: cleanName(i.name) || '', qty: i.quantity, price: i.price,
                                        image: i.imageUrl || i.smallThumbnailUrl || '' })),
     address: [p.street, p.city, p.stateOrProvinceName].filter(Boolean).join('، '),
     shipping: o.shippingOption ? { name: o.shippingOption.shippingMethodName, rate: o.shippingOption.shippingRate } : null,
@@ -2986,7 +3041,7 @@ async function railCategoryIds() {
 }
 
 export async function handle(req, res) {
-  await ready();
+  await ready({ fresh: !String(req.url).startsWith('/api/ecwid/webhook') });
   const u = new URL(req.url, 'http://x');
   const secure = isSecure(req);
   applySecurityHeaders(res, secure);
@@ -3007,6 +3062,14 @@ export async function handle(req, res) {
      link or bookmark is redirected, query string kept, and a trailing slash is
      dropped because the pages use relative paths. */
   if (req.method === 'GET' || req.method === 'HEAD') {
+    /* The server's test address showed a second copy of the shop: people and
+       search engines are sent to the real one. /api/ stays, in case a service
+       still calls it there. */
+    if (/\.sslip\.io$/i.test(String(req.headers.host || '').split(':')[0]) && !u.pathname.startsWith('/api/')) {
+      res.statusCode = 301;
+      res.setHeader('location', 'https://sadko-group.com' + req.url);
+      return res.end();
+    }
     const old = /^\/((?:category\/)?[A-Za-z0-9_-]+)\.html$/.exec(u.pathname);
     const slash = u.pathname.length > 1 && u.pathname.endsWith('/') && !/^\/(api|data)\//.test(u.pathname);
     if (old || slash) {
@@ -3173,6 +3236,36 @@ export async function handle(req, res) {
     catch (e) { return json(500, { error: 'store-failed' }); }
   }
 
+  /* Reviews: published ones for a product page; the rest needs the private link
+     of a delivered order, or being signed in as the customer who placed it. */
+  if (u.pathname === '/api/reviews' && req.method === 'GET') {
+    const id = u.searchParams.get('product') || '';
+    if (!CARE || !/^[\w-]{1,40}$/.test(id)) return json(200, { count: 0, average: null, items: [] });
+    return json(200, CARE.published(id));
+  }
+  if (u.pathname.startsWith('/api/reviews') && req.method === 'POST') {
+    if (!CARE) return json(503, { error: 'unavailable' });
+    let b; try { b = await readJson(req, 60_000); } catch (e) { return json(400, { error: 'bad-request' }); }
+    b = b && typeof b === 'object' ? b : {};
+    try {
+      if (u.pathname === '/api/reviews/start') {
+        const me = await currentUser(req), db = accounts(), ref = String(b.ref || '').slice(0, 60);
+        if (!me || !db) return json(401, { error: 'sign-in' });
+        const local = await db.ordersFor(me.id), st = ecwidStore(), api = ecwidApi(); let id = null;
+        if (local.some(o => o.ref === ref)) { const row = st && await st.pushRow(ref); id = row && row.ecwid_order_id; }
+        else if (visibleRemoteOrders(me, local, await remoteOrdersCached(me.email)).some(o => (o.ref || (fromEcwidOrder(o) || {}).ref) === ref)) id = ref.replace(/^ECWID-/, '');
+        const o = id && api && api.configured ? await api.getOrder(id) : null;
+        return isDelivered(o) ? json(200, { token: CARE.ask(o.id).token }) : json(404, { error: 'not-found' });
+      }
+      if (u.pathname !== '/api/reviews' && u.pathname !== '/api/reviews/order') return json(404, { error: 'not-found' });
+      const r = await reviewOrder(b.k); if (!r) return json(404, { error: 'not-found' });
+      if (u.pathname === '/api/reviews/order') return json(200, { number: r.number, lines: r.lines });
+      if (!guestRateOk('review:' + clientIp(req))) return json(429, { error: 'too-many' });
+      const n = CARE.submit(r.orderId, r.lines, b.items, b.name);
+      return n ? json(200, { ok: true, saved: n }) : json(400, { error: 'no-stars' });
+    } catch (e) { console.warn('[reviews]', e && e.message); return json(503, { error: 'unavailable' }); }
+  }
+
   if (u.pathname === '/api/orders/track' && req.method === 'POST') {
     const ip = clientIp(req);
     if (!guestRateOk('track:' + ip)) return json(429, { error: 'too-many' });
@@ -3188,7 +3281,7 @@ export async function handle(req, res) {
     if (!remote) return notFound();
     const d = remote.shippingPerson || remote.billingPerson || {};
     if (!phoneMatches(d.phone, b.phone)) return notFound();
-    return json(200, publicStatus(remote));
+    return json(200, { ...publicStatus(remote), ...(CARE && isDelivered(remote) ? { review: CARE.ask(remote.id).token } : {}) });
   }
 
   if (u.pathname === '/api/orders/guest' && req.method === 'POST') {
@@ -3355,22 +3448,11 @@ export async function handle(req, res) {
 
     const done = () => catalogueChanged();
     if (/^product\./.test(ev.eventType)) {
-      /* Also re-read the ad folders, when any are configured.
-
-         applyProductEvent re-fetches the product itself, which is enough for
-         a price or a photo. It is NOT enough for an advert: folder membership
-         cannot be read off the product, because Ecwid omits a disabled
-         category from categoryIds. A banner created or moved in the panel
-         would otherwise arrive as an ordinary product and keep its old slot,
-         or none, until the next poll — leaving the "instant" path slower than
-         the timer for precisely the change adverts are edited for. */
-      const alsoFolders = Object.keys(ECWID_AD_FOLDERS).length
-        ? () => es.syncAdFolders().catch(() => {})
-        : () => {};
-      bg(es.applyProductEvent(ev)
-        .then(alsoFolders)
-        .then(done)
-        .catch(e => console.error('[ecwid] webhook product:', e.message)));
+      /* The advert folders are re-read too, once the line is empty: folder
+         membership cannot be read off the product, because Ecwid omits a
+         disabled category from categoryIds. Without it a banner moved in the
+         panel would keep its old slot until the next poll. */
+      bg(productQueue().add(ev));
     } else if (/^category\./.test(ev.eventType)) {
       bg(es.syncCategories().then(done).catch(e => console.error('[ecwid] webhook category:', e.message)));
     } else if (/^(profile|payment|shipping)\./.test(ev.eventType)) {
@@ -3544,6 +3626,7 @@ export async function handle(req, res) {
     const me = { email: sess.email, name: sess.email, role: sess.role, owner: !!sess.owner, perms: sess.perms };
     const actor = me.email;
 
+    const needReason = l => json(400, { error: 'need-reason', message: l === 'en' ? 'Choose why the order was cancelled. "Other" needs a short note.' : 'اختر سبب إلغاء الطلب. اختيار «سبب آخر» يحتاج ملاحظة قصيرة.' });
     try {
       const rest = u.pathname.slice('/api/admin/'.length);   // e.g. "products", "products/adm-x"
       const seg = rest.split('/').filter(Boolean);
@@ -3823,18 +3906,39 @@ export async function handle(req, res) {
         };
         return json(200, {
           total: (r && r.total) || 0, page, pages: Math.max(1, Math.ceil(((r && r.total) || 0) / per)),
-          orders: ((r && r.items) || []).map(adminOrder),
+          orders: ((r && r.items) || []).map(o => ({ ...adminOrder(o), cancel: CARE && isOff(o) ? CARE.reason(o.id) : null, off: isOff(o) })),
           statuses: { fulfillment: FULFILMENT_STATUSES, payment: PAYMENT_STATUSES },
           queue: st ? { pending: await Promise.all((await st.pendingPushes()).map(local)),
                         parked: await Promise.all((await st.failedPushes()).map(local)) } : { pending: [], parked: [] },
         });
+      }
+      /* Orders cancelled in Ecwid itself carry no reason: listed here so staff
+         can add one. */
+      if (rest === 'store/orders/cancelled') {
+        const api = needEcwid(); if (!api) return ecwidDown();
+        if (!CARE) return json(503, { error: 'unavailable' });
+        if (req.method === 'GET') {
+          const t = Math.floor(Date.now() / 1000); let l;
+          try { l = await api.ordersBetween(t - 60 * 86400, t); } catch (e) { return ecwidFailed(e); }
+          const known = CARE.reasons(), real = l.filter(o => o.paymentStatus !== 'INCOMPLETE'), off = real.filter(isOff), missing = off.filter(o => !known.has(String(o.id)));
+          return json(200, { days: 60, all: real.length, cancelled: off.length, missing: missing.length,
+            orders: missing.sort((a, b) => String(b.createDate).localeCompare(String(a.createDate))).slice(0, 100).map(o => adminOrder(o)) });
+        }
+        if (req.method === 'POST') {
+          const b = await readJson(req, 4000), r = cleanReason(b.reason, b.note);
+          if (!r) return needReason(lang);
+          let o; try { o = await api.getOrder(String(b.id || '')); } catch (e) { return ecwidFailed(e); }
+          if (!o || !isOff(o)) return json(409, { error: 'not-cancelled', message: lang === 'en' ? 'This order is not cancelled.' : 'هذا الطلب غير ملغى.' });
+          CARE.setReason(o.id, r, actor); await cadm.log(actor, 'ecwid.order.cancel-reason', String(o.id), r);
+          return json(200, { ok: true });
+        }
       }
       if (seg[0] === 'store' && seg[1] === 'orders' && seg[2] && seg.length === 3) {
         const api = needEcwid(); if (!api) return ecwidDown();
         const id = decodeURIComponent(seg[2]);
         if (req.method === 'GET') {
           let o; try { o = await api.getOrder(id); } catch (e) { return ecwidFailed(e); }
-          return o ? json(200, { order: adminOrder(o, true) }) : json(404, { error: 'not-found' });
+          return o ? json(200, { order: { ...adminOrder(o, true), off: isOff(o), cancel: CARE ? CARE.reason(o.id) : null } }) : json(404, { error: 'not-found' });
         }
         if (req.method === 'PATCH') {
           const b = await readJson(req, 8000);
@@ -3844,15 +3948,49 @@ export async function handle(req, res) {
           if ('trackingNumber' in b) patch.trackingNumber = String(b.trackingNumber || '').trim().slice(0, 80);
           if ('privateAdminNotes' in b) patch.privateAdminNotes = String(b.privateAdminNotes || '').slice(0, 4000);
           if (!Object.keys(patch).length) return json(200, { ok: true });
+          /* Cancelling needs a reason (engine/order-care.mjs). An order that was
+             already cancelled without one can still be edited. */
+          const reason = cleanReason(b.cancelReason, b.cancelNote); let off = false;
+          if (CARE) {
+            let was; try { was = await api.getOrder(id); } catch (e) { return ecwidFailed(e); }
+            if (!was) return json(404, { error: 'not-found' });
+            off = isOff({ ...was, ...patch });
+            if (off && !reason && (!isOff(was) || b.cancelReason)) return needReason(lang);
+          }
           try { await api.updateOrder(id, patch); } catch (e) { return ecwidFailed(e); }
+          if (CARE) { if (off && reason) CARE.setReason(id, reason, actor); else if (!off) CARE.clearReason(id); }
           /* The customer's own order page reads the site's copy of a site
              order, so it is brought up to date now, as the webhook would. */
           try { await applyEcwidOrderEvent({ entityId: id }); } catch (e) {}
           let o = null; try { o = await api.getOrder(id); } catch (e) {}
           if (o && o.externalOrderId) await forgetRemoteOrders(o.externalOrderId);
-          await cadm.log(actor, 'ecwid.order.edit', id, patch);
+          await cadm.log(actor, 'ecwid.order.edit', id, off && reason ? { ...patch, cancelReason: reason.reason } : patch);
           return json(200, { ok: true, order: o ? adminOrder(o, true) : null });
         }
+      }
+
+      /* ------- reviews ------- */
+      if (seg[0] === 'reviews') {
+        if (!CARE) return json(503, { error: 'unavailable' });
+        if (rest === 'reviews' && req.method === 'GET') return json(200, { items: CARE.list(), mail: reviewMailOn() });
+        if (rest === 'reviews/asks' && req.method === 'GET') {
+          let l; try { l = await deliveredOrders(); } catch (e) { return ecwidFailed(e); }
+          return json(200, { orders: l.slice(0, 100).map(o => { const a = CARE.ask(o.id), x = adminOrder(o);
+            return { id: x.id, number: x.number, ref: x.ref, createdAt: x.createdAt, name: x.name, mobile: egyptMobile(x.phone), items: (o.items || []).map(i => cleanName(i.name)).slice(0, 3),
+                     link: REVIEW_PAGE + a.token, askedAt: a.asked_at, via: a.via, reviewed: CARE.ofOrder(o.id).length }; }) });
+        }
+        if (seg[1] === 'asks' && seg[2] && seg.length === 3 && req.method === 'POST') {
+          const b = await readJson(req, 1000), id = decodeURIComponent(seg[2]);
+          CARE.markAsked(id, b.via === 'copy' ? 'copy' : 'whatsapp'); await cadm.log(actor, 'review.asked', id, {});
+          return json(200, { ok: true });
+        }
+        if (/^\d+$/.test(seg[1] || '') && seg.length === 2 && req.method === 'POST') {
+          const b = await readJson(req, 1000);
+          if (!CARE.setStatus(seg[1], b.status, actor)) return json(400, { error: 'bad-status' });
+          await cadm.log(actor, 'review.' + b.status, seg[1], {});
+          return json(200, { ok: true });
+        }
+        return json(404, { error: 'not-found' });
       }
 
       /* ------- customers ------- */
@@ -5211,6 +5349,15 @@ export async function handle(req, res) {
   // Clean address -> its page file (/shop -> shop.html), as vercel.json cleanUrls.
   if (/^\/[A-Za-z0-9_-]+$/.test(p)) p += '.html';
   if (p === '/') p = '/index.html';
+  /* An address of the old website goes to the matching page here. */
+  if (req.method === 'GET' || req.method === 'HEAD') {
+    let to = null;
+    try {
+      to = await oldLink(p.replace(/\.html$/, ''), u.searchParams, async () => ({
+        products: new Set((await mergedCatalog()).map(x => String(x.id))), categories: liveCategoryList() }));
+    } catch (e) { /* the page-not-found page answers */ }
+    if (to) { res.statusCode = 301; res.setHeader('location', to); res.setHeader('cache-control', 'public, max-age=3600'); return res.end(); }
+  }
   // Allow-list: this used to serve every file under site/, customer database
   // included (/data/accounts.db). See engine/static-allow.mjs.
   if (!isPublicPath(p)) return notFoundPage(req, res, p);
@@ -5329,6 +5476,16 @@ SERVER = HTTP_SERVER.listen(PORT, async () => {
   /* Hourly, and once soon after a start, when the store has had time to sync. */
   const keepReports = () => { if (REPORTS) saveReports().catch(e => console.warn('[report] could not save:', e && e.message)); };
   setTimeout(keepReports, 3 * 60 * 1000).unref(); setInterval(keepReports, 60 * 60 * 1000).unref();
+  /* A daily copy of the databases (engine/backup.mjs): checked hourly, made once
+     a day. On where the folder exists, or SADKO_BACKUP_DIR names one. */
+  const backupTo = process.env.SADKO_BACKUP_DIR || (existsSync('/var/backups/sadko') ? '/var/backups/sadko/daily' : '');
+  if (backupTo) {
+    const keepCopy = () => { try { const r = backupDay({ from: path.join(ROOT, 'data'), to: backupTo }); if (!r.already) console.log(`[backup] ${r.day}: ${r.files} databases, ${Math.round(r.bytes / 1048576)} MB`); }
+      catch (e) { console.error('[backup] FAILED:', e && e.message); } };
+    setTimeout(keepCopy, 60 * 1000).unref(); setInterval(keepCopy, 60 * 60 * 1000).unref();
+  }
+  const reviews = () => { askForReviews().catch(e => console.warn('[reviews] could not ask:', e && e.message)); };
+  setTimeout(reviews, 4 * 60 * 1000).unref(); setInterval(reviews, 3 * 60 * 60 * 1000).unref();
   if (process.env.SADKO_ALERT_TO) setInterval(() => { mailAlerts().catch(e => console.warn('[alerts] e-mail failed:', e && e.message)); }, 10 * 60 * 1000).unref();
   setInterval(() => { const db = accounts(); if (db) db.sweep().catch(() => {}); }, 10 * 60 * 1000).unref();
 });

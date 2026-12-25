@@ -210,9 +210,9 @@ test('a guest is asked for an email, and it is required', () => {
 
 test('the account-only fields are read defensively, since u is null for a guest', () => {
   /* u.name on a null user is a TypeError that blanks the whole page. */
-  assert.match(CO, /\(u && u\.name\) \|\| ''/);
-  assert.match(CO, /\(u && u\.phone\) \|\| ''/);
-  assert.match(CO, /esc\(\(u && u\.address\) \|\| ''\)/);
+  assert.match(CO, /const known = k => \(u && u\[k\]\) \|\| /);
+  for (const k of ['name', 'phone', 'address']) assert.ok(CO.includes("known('" + k + "')"), k);
+  assert.doesNotMatch(CO.slice(CO.indexOf('function form(u, items)'), CO.indexOf('function lbl(')), /[^&] u\.(name|phone|address)/);
   assert.match(CO, /const p = \(u && u\.profile\) \|\| \{\};/);
 });
 

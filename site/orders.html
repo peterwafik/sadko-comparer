@@ -32,7 +32,7 @@
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/cairo-v31-arabic.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/cairo-v31-latin.woff2" crossorigin>
 <link rel="stylesheet" href="assets/css/fonts.css?v=1">
-<link rel="stylesheet" href="assets/css/category.css?v=c14">
+<link rel="stylesheet" href="assets/css/category.css?v=c15">
 <style>
 :root{--accent:#2E7E88;--accent-ink:#2A7779;--on-accent: #fff;}
 .order{background:#fff;border-radius:16px;padding:18px;margin-bottom:14px;
@@ -70,7 +70,7 @@
 
 <main class="wrap">
   <div id="orders"></div>
-  <p class="empty" id="empty" hidden>لا طلبات محفوظة بعد. املأ <a href="cart" data-i18n="yourcart">سلتك</a> من <a href="shop" data-i18n="theshop">المتجر</a> واضغط «احفظ الطلب».</p>
+  <p class="empty" id="empty" hidden><span data-i18n="empty1">لا طلبات محفوظة بعد. املأ</span> <a href="cart" data-i18n="yourcart">سلتك</a> <span data-i18n="empty2">من</span> <a href="shop" data-i18n="theshop">المتجر</a> <span data-i18n="empty3">واضغط «احفظ الطلب».</span></p>
 
   <div class="track">
     <a href="tel:19140"><b data-i18n="h-confirm">📞 أكّد طلبك</b><span data-i18n="p-confirm">لتأكيد طلبك بعد تسجيله، سيصلك بريد إلكترونى على بريدك المسجَّل برقم الطلب وبياناته، وقسم خدمة العملاء هيتواصل معاك بعدها.</span></a>
@@ -83,7 +83,7 @@
     <b id="tfTitle">🔎 تابع طلبك برقم الطلب</b>
     <div class="lookup__row">
       <input name="ref" required placeholder="SDK-XXXXXX" dir="ltr" autocomplete="off" maxlength="10">
-      <input name="phone" required placeholder="01XXXXXXXXX" dir="ltr" inputmode="tel" maxlength="20">
+      <input name="phone" type="tel" required placeholder="01XXXXXXXXX" dir="ltr" inputmode="tel" autocomplete="tel" maxlength="20">
       <button type="submit" id="tfBtn">تابع</button>
     </div>
     <div id="trackOut"></div>
@@ -106,6 +106,9 @@ document.addEventListener('DOMContentLoaded', () => {
     "crumb-home": "Home",
     "crumb-here": "Orders",
     "title": "Your orders",
+    "empty1": "No saved orders yet. Fill",
+    "empty2": "from",
+    "empty3": "and press “Save the order”.",
     "yourcart": "your cart",
     "theshop": "the shop",
     "h-confirm": "📞 Confirm your order",
@@ -170,7 +173,8 @@ document.addEventListener('DOMContentLoaded', () => {
       out.innerHTML = '<span class="ltr">' + esc(d.ref) + '</span>: ' + esc(t(st[0], st[1])) +
         (d.tracking ? '<br>' + t('رقم الشحنة: ', 'Shipment number: ') + '<b class="ltr">' + esc(d.tracking.number) + '</b>' + t('، ', ', ') +
           '<a target="_blank" rel="noopener" href="' + esc(d.tracking.url || ('https://movex.com.eg/track-shipment/?track=' + encodeURIComponent(d.tracking.number))) + '">' + t('تتبع مع موڤكس', 'Track on Movex') + '</a>'
-          : '<br>' + t('لم يُسلَّم للشحن بعد.', 'Not handed to the courier yet.'));
+          : d.status === 'delivered' || d.status === 'cancelled' ? '' : '<br>' + t('لم يُسلَّم للشحن بعد.', 'Not handed to the courier yet.')) +
+        (d.review ? '<br><a href="review#k=' + esc(d.review) + '">★ ' + t('قيّم ما اشتريته', 'Review what you bought') + '</a>' : '');
     } catch (err) { out.textContent = t('تعذّر البحث الآن', 'Could not look it up right now'); }
   });
 

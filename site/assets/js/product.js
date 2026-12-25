@@ -16,7 +16,7 @@
 (function () {
   'use strict';
   // Which reviews / questions folds are open, kept across the re-render that follows a submit.
-  const FOLD_OPEN = {};
+  const FOLD_OPEN = {}, REVIEWS = {};      // REVIEWS: published reviews by product id
 
   /* ---- typical annual consumption models -------------------------------------
      Rule-of-thumb models, not manufacturer figures. Each returns kWh/year and
@@ -554,38 +554,25 @@
     const optOne = (a, e) => '<option value="' + esc(a) + '">' + esc(t(a, e)) + '</option>';
     const optList = list => '<option value=""></option>' + list.map(o => { const [a, e] = o.split('|'); return optOne(a, e); }).join('');
 
+    /* Published reviews come from the server (engine/order-care.mjs). Only a
+       customer whose order was delivered can write one, from their own order. */
     function reviewsPanel(p) {
-      const mine = St.reviews.for(p.id);
-      const meta = mine.length
-        ? t(mine.length === 1 ? 'تقييمك فى انتظار المراجعة' : mine.length + ' تقييمات منك فى انتظار المراجعة',
-            mine.length === 1 ? 'Your review is awaiting moderation' : mine.length + ' of your reviews are awaiting moderation')
-        : t('لا توجد تقييمات بعد. كن أول من يقيّم.', 'No reviews yet. Be the first to review.');
-      const body =
-        '<form id="revForm">' +
-          '<label class="field"><span class="field__l">' + t('التقييم', 'Rating') + '</span>' +
-            '<div class="opts">' + [1, 2, 3, 4, 5].map(n => '<label class="opt"><input type="radio" name="stars" value="' + n + '"' + (n === 5 ? ' checked' : '') + '><span>' + '★'.repeat(n) + '</span></label>').join('') + '</div></label>' +
-          '<label class="field"><span class="field__l">' + t('ما الذى ينبغى أن يعرفه المشترى الجديد؟', 'What should another buyer know?') + '</span>' +
-            '<textarea class="textarea" name="text" maxlength="600" style="min-height:84px" placeholder="' + t('اكتب تجربتك بصراحة…', 'Write your honest experience…') + '"></textarea></label>' +
-          '<details class="fold2"><summary>' + t('تفاصيل إضافية (اختيارى)', 'More details (optional)') + '</summary>' +
-            '<div class="row">' +
-              '<label class="field"><span class="field__l">' + t('منذ متى وأنت تستخدمه؟', 'How long have you owned it?') + '</span>' +
-                '<select class="select" name="owned">' + optList(['أقل من شهر|Under a month', 'من شهر إلى ٦ شهور|1 to 6 months', 'من ٦ شهور إلى سنة|6 to 12 months', 'أكثر من سنة|Over a year']) + '</select></label>' +
-              '<label class="field"><span class="field__l">' + t('عدد أفراد المنزل', 'Household size') + '</span>' +
-                '<input class="input" type="number" name="people" min="1" max="15" placeholder="-"></label>' +
-            '</div><div class="row">' +
-              '<label class="field"><span class="field__l">' + t('هل صوته مرتفع؟', 'Is it noisy?') + '</span><select class="select" name="noise">' + optList(['هادئ|Quiet', 'عادى|Normal', 'مرتفع الصوت|Loud']) + '</select></label>' +
-              '<label class="field"><span class="field__l">' + t('استهلاك الكهرباء', 'Energy use') + '</span><select class="select" name="energy">' + optList(['موفر|Economical', 'عادى|Average', 'مرتفع|High']) + '</select></label>' +
-              '<label class="field"><span class="field__l">' + t('هل كان التركيب سهلاً؟', 'Was installation easy?') + '</span><select class="select" name="install">' + optList(['سهل|Easy', 'يحتاج إلى فنى|Needed a technician', 'صعب|Difficult']) + '</select></label>' +
-            '</div></details>' +
-          '<div class="fold__send"><button class="btn btn--teal" type="submit">' + t('أرسل للمراجعة', 'Submit for review') + '</button>' +
-            '<span class="tiny muted">' + t('يُراجَع قبل النشر.', 'Checked before it is published.') + '</span></div>' +
-        '</form>' +
-        (mine.length ? '<div class="fold__mine">' +
-          mine.map(r => '<div class="note note--soft mt8"><b>' + '★'.repeat(Number(r.stars) || 0) + '</b> ' +
-            [r.owned, r.people ? t(r.people + ' أفراد', r.people + ' people') : '', r.noise, r.energy].filter(Boolean).map(esc).join(' · ') +
-            (r.text ? '<br>' + esc(r.text) : '') +
-            ' <button class="btn btn--quiet btn--sm" data-delrev="' + esc(r.id) + '">' + t('احذف', 'Delete') + '</button></div>').join('') + '</div>' : '');
-      return fold('rev', t('تقييمات المستخدمين', 'Owner reviews'), meta, t('اكتب تقييماً', 'Write a review'), body);
+      const R = REVIEWS[p.id], n = R ? R.count : 0;
+      const stars = v => '<span class="rv-stars" role="img" aria-label="' + t(v + ' من 5', v + ' out of 5') + '">' + '★'.repeat(Math.round(v)) + '<i>' + '★'.repeat(5 - Math.round(v)) + '</i></span>';
+      const meta = n ? stars(R.average) + ' <b class="ltr">' + R.average + '</b> · ' + t(n === 1 ? 'تقييم واحد' : n === 2 ? 'تقييمان' : n + (n <= 10 ? ' تقييمات' : ' تقييماً'), n === 1 ? '1 review' : n + ' reviews')
+        : t('لا توجد تقييمات بعد.', 'No reviews yet.');
+      const body = (n ? R.items.map(r => '<div class="rv"><div class="rv__h">' + stars(r.stars) + ' <b>' + esc(r.name || t('عميل صادكو', 'SADKO customer')) + '</b> <span class="muted small">' + esc(A.date(r.at)) + '</span></div>' +
+          (r.text ? '<p dir="auto">' + esc(r.text) + '</p>' : '') + '</div>').join('') : '') +
+        '<p class="muted small" style="margin:0">' + t('التقييمات من عملاء استلموا المنتج من صادكو، وتُراجَع قبل النشر. اشتريته؟ ', 'Reviews come from customers who received the product from SADKO, and are checked before they are published. Bought it? ') +
+        '<a href="' + A.P('orders.html') + '#trackForm">' + t('قيّمه من صفحة طلبك', 'Review it from your order') + '</a>.</p>';
+      return fold('rev', t('تقييمات العملاء', 'Customer reviews'), meta, n ? t('اعرض التقييمات', 'Show reviews') : t('اكتب تقييماً', 'Write a review'), body);
+    }
+    async function loadReviews(p) {
+      if (REVIEWS[p.id]) return;
+      try { const r = await fetch('/api/reviews?product=' + encodeURIComponent(p.id)); if (!r.ok) return; REVIEWS[p.id] = await r.json(); } catch (e) { return; }
+      const el = root.querySelector('details[data-fold="rev"]'); if (!el || !REVIEWS[p.id].count) return;
+      el.outerHTML = reviewsPanel(p);
+      const d = root.querySelector('details[data-fold="rev"]'); d.addEventListener('toggle', () => { FOLD_OPEN.rev = d.open; });
     }
 
     function qaPanel(p) {
@@ -684,15 +671,7 @@
       });
 
       root.querySelectorAll('details[data-fold]').forEach(d => d.addEventListener('toggle', () => { FOLD_OPEN[d.dataset.fold] = d.open; }));
-      const rf = $('#revForm');
-      rf && rf.addEventListener('submit', e => {
-        e.preventDefault();
-        const fd = new FormData(rf);
-        St.reviews.add(p.id, { stars: fd.get('stars'), owned: fd.get('owned'), people: fd.get('people'),
-                               noise: fd.get('noise'), energy: fd.get('energy'), install: fd.get('install'), text: fd.get('text') });
-        render(p, s, peers);
-      });
-      root.querySelectorAll('[data-delrev]').forEach(b => b.addEventListener('click', () => { St.reviews.remove(p.id, b.getAttribute('data-delrev')); render(p, s, peers); }));
+      loadReviews(p);
 
       const qf = $('#qaForm');
       qf && qf.addEventListener('submit', e => {

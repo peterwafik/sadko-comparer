@@ -539,14 +539,21 @@
                a direct one (engine/ecwid-customers.mjs trackingOf). */
             (o.tracking ? '<br><small class="ltr">' + esc(o.tracking.number) + '</small> <a class="small" target="_blank" rel="noopener" href="' +
               esc(o.tracking.url || ('https://movex.com.eg/track-shipment/?track=' + encodeURIComponent(o.tracking.number))) + '">' + t('تتبع مع موڤكس', 'Track on Movex') + '</a>' : '') +
+          (o.status === 'delivered' ? '<br><button type="button" class="btn btn--teal btn--sm mt8" data-review="' + esc(o.ref) + '">' + t('قيّم ما اشتريته', 'Review it') + '</button>' : '') +
           '</td></tr>').join('') +
-        '</tbody></table></div>' +
+        '</tbody></table></div><div id="revMsg" role="status"></div>' +
         (anyEcwid ? '<p class="muted small mt8">' + t(
           'الطلبات المعلَّمة «طلب من خدمة العملاء» سجّلها فريق صادكو بعد اتصالك أو زيارتك للمعرض.',
           'Orders marked "via customer care" were recorded by the SADKO team after you called or visited a showroom.') + '</p>' : '') +
         '<div class="note note--soft small mt16">' + t(
           'سُجِّل الطلب لدينا وستتواصل معك خدمة العملاء على 19140 لتأكيد مواعيد التوصيل والتركيب وأى رسوم لم تُحسب بعد. ولا يوجد دفع إلكترونى بالبطاقة فى هذه النسخة.',
           'Your order is recorded and customer care will contact you on 19140 to confirm delivery and installation times and any charge not calculated yet. Online card payment is not available on this version.') + '</div>';
+      box.querySelectorAll('[data-review]').forEach(b => { b.onclick = async () => {
+        b.disabled = true; let k = null;
+        try { const r = await fetch('/api/reviews/start', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ ref: b.dataset.review }) }); if (r.ok) k = (await r.json()).token; } catch (e) {}
+        if (k) { location.href = A.P('review.html') + '#k=' + k; return; }
+        b.disabled = false; box.querySelector('#revMsg').innerHTML = '<div class="note note--warn small mt8">' + t('تعذّر فتح التقييم الآن. حاول بعد قليل.', 'We could not open the review just now. Please try again shortly.') + '</div>';
+      }; });
     }
     function payName(k) {
       /* An Ecwid method id first: that is what checkout sends now, and it is

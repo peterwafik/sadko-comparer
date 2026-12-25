@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+/* A phone turned sideways gets the DESKTOP layout: the viewport is set to a
+   laptop width (1200px, above the 1080px strap breakpoint) and scaled to fit,
+   so the scenes, appliance markers, copy and bars use their desktop placement
+   instead of a stretched phone layout. Upright again: back to the phone layout. */
+(function () {
+  var m = document.querySelector('meta[name=viewport]'); if (!m) return;
+  var base = m.getAttribute('content'), DESK = 'width=1200';
+  function landscape() {
+    if (screen.orientation && screen.orientation.type) return screen.orientation.type.indexOf('landscape') === 0;
+    if (typeof window.orientation === 'number') return Math.abs(window.orientation) === 90;
+    return window.innerWidth > window.innerHeight;
+  }
+  function apply() {
+    var touch = window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches;
+    var phone = touch && Math.min(screen.width, screen.height) <= 500;
+    var want = phone && landscape() ? DESK : base;
+    if (m.getAttribute('content') !== want) m.setAttribute('content', want);
+  }
+  apply();
+  if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', apply);
+  window.addEventListener('orientationchange', function () { setTimeout(apply, 60); });
+})();
+</script>
+<title>قيّم ما اشتريته | صادكو جروب</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<script>
+/* The link in the address is private: it is taken out of the address before any
+   other script (visit counters included) can read it. */
+(function () { var m = /[#&]k=([0-9a-f]{32})/.exec(location.hash), K = 'sadko-review-k';
+  try { if (m) sessionStorage.setItem(K, m[1]); window.skReviewKey = m ? m[1] : sessionStorage.getItem(K); } catch (e) { window.skReviewKey = m && m[1]; }
+  if (m) history.replaceState(null, '', location.pathname); })();
+</script>
+<link rel="icon" href="assets/img/sadko-logo-256.png?v=2">
+<link rel="preload" as="font" type="font/woff2" href="assets/fonts/cairo-v31-arabic.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="assets/fonts/cairo-v31-latin.woff2" crossorigin>
+<link rel="stylesheet" href="assets/css/fonts.css?v=1">
+<link rel="stylesheet" href="assets/css/app.css?v=a20">
+<style>
+.rvp{display:flex;gap:16px;align-items:flex-start;padding:18px 0;border-top:1px solid var(--line)}
+.rvp:first-of-type{border-top:0;padding-top:0}
+.rvp>img{width:84px;height:84px;object-fit:contain;border-radius:12px;background:#fff;flex:0 0 auto}
+.rvp__b{flex:1;min-width:0}.rvp__b>b{display:block;line-height:1.6;overflow-wrap:anywhere}
+.rvs{border:0;padding:0;margin:6px 0 10px;display:inline-flex;flex-direction:row-reverse;direction:ltr}
+.rvs legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.rvs input{position:absolute;opacity:0;width:1px;height:1px}
+.rvs label{font-size:2.1rem;line-height:1;padding:6px 5px;color:#D3D9D8;cursor:pointer}
+.rvs input:checked~label,.rvs label:hover,.rvs label:hover~label{color:#E09A00}
+.rvs input:focus-visible+label{outline:2px solid var(--accent);border-radius:8px}
+@media (max-width:700px){#rvForm .input,#rvForm .textarea{font-size:16px}.rvp>img{width:60px;height:60px}}
+</style>
+</head>
+<body>
+
+<section class="phero">
+  <div class="phero__inner">
+    <p class="phero__crumb"><a href="./" data-i18n="crumb-home">الرئيسية</a> ← <span data-i18n="title">قيّم ما اشتريته</span></p>
+    <h1 class="phero__title" data-i18n="title">قيّم ما اشتريته</h1>
+    <p class="phero__sub" data-i18n="sub">رأيك يساعد غيرك على الاختيار. يُراجَع التقييم قبل نشره.</p>
+  </div>
+</section>
+
+<main class="wrap" id="review-root">
+  <div class="empty" data-i18n="loading">جارى التحميل…</div>
+</main>
+
+<footer data-footer></footer>
+
+<script src="assets/js/nav.js?v=t1225a" defer></script>
+<script src="assets/js/appshell.js?v=a19k" defer></script>
+<script src="assets/js/specs.js?v=a11" defer></script>
+<script src="assets/js/store.js?v=a8" defer></script>
+<script src="assets/js/auth.js?v=a6" defer></script>
+<script src="assets/js/catalog-i18n.js?v=r1217d" defer></script>
+<script src="assets/js/review.js?v=r1" defer></script>
+</body>
+</html>

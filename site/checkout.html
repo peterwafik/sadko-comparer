@@ -34,6 +34,15 @@
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/cairo-v31-latin.woff2" crossorigin>
 <link rel="stylesheet" href="assets/css/fonts.css?v=1">
 <link rel="stylesheet" href="assets/css/app.css?v=a20">
+<style>
+.field__err{display:block;margin-top:6px;color:#A32020;font-weight:800;font-size:.86rem;line-height:1.6}
+.input.is-bad{border-color:#C0392B;outline-color:#C0392B}
+.co-keep{display:flex;gap:10px;align-items:flex-start;margin:4px 0 0;cursor:pointer;font-weight:700}
+.co-keep input{width:20px;height:20px;margin-top:3px;accent-color:var(--accent);flex:0 0 auto}
+.co-keep i{display:block;font-style:normal;font-size:.82rem;color:var(--ink-soft)}
+/* iPhones zoom into any field smaller than 16px and stay zoomed. */
+@media (max-width:700px){#coForm .input,#coForm .select,#coForm .textarea,#coCode{font-size:16px}}
+</style>
 </head>
 <body>
 
@@ -57,7 +66,7 @@
 <script src="assets/js/store.js?v=a8" defer></script>
 <script src="assets/js/auth.js?v=a6" defer></script>
 <script src="assets/js/homes.js?v=a12" defer></script>
-<script src="assets/js/checkout.js?v=a19t" defer></script>
+<script src="assets/js/checkout.js?v=a21" defer></script>
 <script>
 window.addEventListener('DOMContentLoaded', () => {
   const T = { 'crumb-home':'Home','crumb-cart':'Shopping cart','crumb-here':'Checkout','title':'Checkout',

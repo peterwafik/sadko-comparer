@@ -83,3 +83,6 @@ site/data/admin-auth.db-*
 # admins' tickets to the developer (screenshots may show customer data)
 site/data/admin-tickets.db
 site/data/admin-tickets.db-*
+# customer messages; cancel reasons and reviews: runtime data, never committed
+site/data/messages.db*
+site/data/order-care.db*

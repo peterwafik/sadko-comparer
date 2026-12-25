@@ -30,7 +30,8 @@ export function isPublicPath(p) {
   const rel = segs.join('/');
   if (NEVER.test(rel)) return false;
 
-  if (segs.length === 1) return /^[A-Za-z0-9_-]+\.html$/.test(rel);
+  // a page whose name starts with _ is ours (the preview board), not the public's
+  if (segs.length === 1) return /^[A-Za-z0-9-][A-Za-z0-9_-]*\.html$/.test(rel);
   if (segs[0] === 'category') return segs.length === 2 && /^[A-Za-z0-9_-]+\.html$/.test(segs[1]);
   if (segs[0] === 'assets') return true;
   if (segs[0] === 'data') {

@@ -250,6 +250,15 @@
     { key: 'store', ar: 'المتجر', en: 'Store', tag: 'Ecwid' },
     { key: 'people', ar: 'الأشخاص', en: 'People' },
   ];
+  /* Why an order was cancelled: the keys engine/order-care.mjs accepts. */
+  const CANCEL = {
+    changed_mind: ['العميل غيّر رأيه', 'Customer changed their mind'], no_answer: ['العميل لا يرد', 'Customer does not answer'],
+    cheaper: ['وجد سعراً أقل', 'Found a lower price'], delivery_fee: ['رسوم التوصيل', 'Delivery fee'],
+    delivery_time: ['موعد التوصيل متأخر', 'Delivery takes too long'], out_of_stock: ['المنتج غير متوفر', 'Product not available'],
+    payment: ['مشكلة فى الدفع أو التقسيط', 'Payment or instalment problem'], wrong_item: ['طلب منتجاً خطأ', 'Ordered the wrong product'],
+    faulty: ['منتج تالف أو به عيب', 'Damaged or faulty product'], duplicate: ['طلب مكرر أو تجريبى', 'Duplicate or test order'],
+    other: ['سبب آخر (اكتب ملاحظة)', 'Other (add a note)'],
+  };
   function page(key, def) { PAGES.push(Object.assign({ key }, def)); }
 
   let ME = null, BADGES = {};
@@ -411,7 +420,7 @@
   }
 
   window.ADM = { t, EN, setLang, applyLang, esc, num, money, date, api, auth, toast, report, modal, confirm: confirmBox,
-    field, input, textarea, select, sw, formData, pager, readImage, dropZone, wireDrop, dropPreview, debounce, loading, srcTag, ICON, page, setBadge, delta, refreshTicketBadge,
+    CANCEL, field, input, textarea, select, sw, formData, pager, readImage, dropZone, wireDrop, dropPreview, debounce, loading, srcTag, ICON, page, setBadge, delta, refreshTicketBadge,
     boot, signedOut, shell: () => shell(), me: () => ME, can, setMe: m => { ME = m; }, rerender: () => route() };
   document.addEventListener('DOMContentLoaded', () => setTimeout(boot, 0));
 })();

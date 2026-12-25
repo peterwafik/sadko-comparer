@@ -58,7 +58,7 @@ const OFF = new Set(['CANCELLED', 'REFUNDED']);
    this module and is not part of the report. */
 export function slimOrder(o) {
   const p = o.shippingPerson || o.billingPerson || {};
-  return { at: Date.parse(String(o.createDate || '').replace(' +0000', 'Z').replace(' ', 'T')) || (o.createTimestamp || 0) * 1000,
+  return { id: String(o.id || ''), at: Date.parse(String(o.createDate || '').replace(' +0000', 'Z').replace(' ', 'T')) || (o.createTimestamp || 0) * 1000,
     total: Number(o.total) || 0, status: o.fulfillmentStatus || null, off: OFF.has(o.paymentStatus) || ['WILL_NOT_DELIVER', 'RETURNED'].includes(o.fulfillmentStatus),
     method: cleanName(o.paymentMethod), area: cleanName(p.stateOrProvinceName || p.city), who: String(o.email || p.phone || '').trim().toLowerCase() || null,
     website: !!o.externalOrderId || /SDK-[A-Z0-9]{6}/.test(String(o.orderComments || '')), discount: (Number(o.couponDiscount) || 0), coupon: o.discountCoupon ? o.discountCoupon.code || null : null,
@@ -119,7 +119,8 @@ export function buildReport(x) {
       Object.assign(sales, { products: [...top.values()].map(r => ({ ...r, value: round(r.value) })).sort((a, b) => b.value - a.value).slice(0, 10), brands: group('brand'), categories: group('category'),
         methods: tally(good, o => o.method, o => o.total).slice(0, 8), areas: tally(good, o => o.area, o => o.total).slice(0, 10), channels: tally(good, o => (o.website ? 'website' : 'other'), o => o.total),
         statuses: tally(x.orders, o => (o.off ? 'OFF' : o.status), o => o.total).sort((a, b) => b.n - a.n), delivery: round(good.reduce((n, o) => n + o.delivery, 0)),
-        coupons: tally(good.filter(o => o.coupon), o => o.coupon, o => o.discount) });
+        coupons: tally(good.filter(o => o.coupon), o => o.coupon, o => o.discount),
+        reasons: x.reasons ? tally(x.orders.filter(o => o.off), o => (x.reasons.get(o.id) || {}).reason || null, o => o.total).sort((a, b) => b.n - a.n) : null });
     }
   }
 

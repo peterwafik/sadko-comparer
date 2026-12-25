@@ -29,7 +29,7 @@
    ========================================================================== */
 
 import { randomBytes } from 'node:crypto';
-import { validateEmail, validatePhone } from './accounts.mjs';
+import { validateEmail, validatePhone, asciiDigits } from './accounts.mjs';
 
 const MAX_ITEMS = 60;
 const s = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
@@ -50,13 +50,13 @@ export function validateGuestOrder(input) {
   /* validatePhone accepts an EMPTY phone, because it is optional on the
      account form. Here it is not: nobody delivers a refrigerator to an
      address with no number to ring. */
-  const phone = s(b.phone, 30);
+  const phone = asciiDigits(s(b.phone, 30));
   if (!phone || !validatePhone(phone)) return { ok: false, error: 'bad-phone' };
 
   /* A second mobile, optional (admin ticket #5): staff ring it when the
      first one does not answer. Empty is fine; a wrong one is refused rather
      than dropped, so the customer never believes we hold a number we do not. */
-  const phone2 = s(b.phone2, 30);
+  const phone2 = asciiDigits(s(b.phone2, 30));
   if (phone2 && !validatePhone(phone2)) return { ok: false, error: 'bad-phone2' };
 
   const governorate = s(b.governorate, 60);

@@ -29,7 +29,7 @@ test('every font fonts.css and the pages name is shipped', () => {
 
 test('the shop and category pages preload the data they read', () => {
   const feeds = f => [...read(f).matchAll(/<link rel="preload" as="fetch" href="([^"]+)" crossorigin>/g)].map(m => m[1]);
-  assert.deepEqual(feeds('shop.html'), ['categories', 'highlights', 'collections', 'shop'].map(n => `data/${n}.json`));
+  assert.deepEqual(feeds('shop.html'), [...['categories', 'highlights', 'collections', 'shop'].map(n => `data/${n}.json`), 'assets/img/brands/logos.json']);
   assert.match(read('shop.html'), /'data\/products\.json' \+ \(.*'' : '\?lite=1'\)/);
   /* collections and shop.json are not read on a category page (shop.js boot) */
   for (const f of pages.filter(p => p.startsWith('category/')))

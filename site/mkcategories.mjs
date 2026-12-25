@@ -117,7 +117,7 @@ const page = (id, nameAr, nameEn) => `<!DOCTYPE html>
 <link rel="preload" as="fetch" href="../data/categories.json" crossorigin>
 <link rel="preload" as="fetch" href="../data/highlights.json" crossorigin>
 <link rel="stylesheet" href="../assets/css/fonts.css?v=1">
-<link rel="stylesheet" href="../assets/css/category.css?v=c14">
+<link rel="stylesheet" href="../assets/css/category.css?v=c15">
 <link rel="stylesheet" href="../assets/css/app.css?v=a20">
 <link rel="stylesheet" href="../assets/css/storefront.css?v=s10">
 </head>
@@ -136,7 +136,7 @@ const page = (id, nameAr, nameEn) => `<!DOCTYPE html>
 <script src="../assets/js/homes.js?v=a9" defer></script>
 <script src="../assets/js/prefs.js?v=a10" defer></script>
 <script src="../assets/js/shop-core.js?v=s12" defer></script>
-<script src="../assets/js/storefront.js?v=s10" defer></script>
+<script src="../assets/js/storefront.js?v=s18" defer></script>
 <script src="../assets/js/shop.js?v=s25" defer></script>
 </body>
 </html>

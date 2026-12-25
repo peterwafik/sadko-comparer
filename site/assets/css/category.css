@@ -55,6 +55,8 @@ html, body { margin: 0; background: var(--bg); color: var(--ink);
 .chip:hover { background: var(--accent); color:#fff; }
 
 /* ---------- grid ---------- */
+/* the footer waits below the first screen, so it does not jump when the products arrive */
+#shop-root, #product-root { min-height: 100vh; box-sizing: border-box; }
 .wrap { padding: clamp(18px, 3vw, 36px) clamp(16px, 4vw, 48px) 72px; max-width: var(--page-max, 1760px); margin: 0 auto; }
 .grid { display: grid; gap: var(--sk-grid-gap);
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));

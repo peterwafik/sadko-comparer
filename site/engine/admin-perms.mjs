@@ -37,6 +37,7 @@ export function sectionOf(rest, method = 'GET') {
   }
   if (seg[0] === 'ecwid' && (seg[1] === 'orders' || seg[1] === 'push')) return 'orders';
   if (seg[0] === 'ecwid' && (seg[1] === 'customer' || seg[1] === 'customers')) return 'customers';
+  if (seg[0] === 'reviews') return 'customers';
   if (seg[0] === 'leftovers' || seg[0] === 'analytics') return 'products';
   if (r === 'delivery-classes') return 'delivery';
   if (seg[0] === 'ads') return 'ads';

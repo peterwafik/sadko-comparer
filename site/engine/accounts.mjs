@@ -59,9 +59,16 @@ export function validatePassword(p) {
   if (!/[A-Za-z]/.test(s) || !/\d/.test(s)) return { ok: false, error: 'password-weak' };
   return { ok: true };
 }
+/* Digits typed on an Arabic keyboard are the same number. */
+export const asciiDigits = p => String(p || '').replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06F0));
+/* An Egyptian mobile as 01XXXXXXXXX, or ''. The checkout checks the same way
+   before it sends (assets/js/checkout.js mobileOf). */
+export function egyptMobile(p) {
+  const m = /^(?:(?:\+|00)?20)?0?(1[0125]\d{8})$/.exec(asciiDigits(p).replace(/[\s().\-\u200e\u200f\u202a-\u202e]/g, ''));
+  return m ? '0' + m[1] : '';
+}
 export function validatePhone(p) {
-  const s = String(p || '').replace(/[\s-]/g, '');
-  return s === '' || /^(\+?20)?0?1[0-2,5]\d{8}$/.test(s);   // Egyptian mobile, optional
+  return !String(p || '').trim() || !!egyptMobile(p);   // optional
 }
 
 /* Only these profile keys are ever persisted, so a client cannot inject
@@ -401,8 +408,8 @@ export async function openAccounts(file) {
         payment: String(payment || 'cod').slice(0, 20),
         delivery: {
           name: String((delivery && delivery.name) || u.name).slice(0, 80),
-          phone: String((delivery && delivery.phone) || u.phone).slice(0, 30),
-          ...(phone2 ? { phone2 } : {}),
+          phone: asciiDigits((delivery && delivery.phone) || u.phone).slice(0, 30),
+          ...(phone2 ? { phone2: asciiDigits(phone2) } : {}),
           governorate: String((delivery && delivery.governorate) || '').slice(0, 60),
           address: String((delivery && delivery.address) || u.address || '').slice(0, 300),
           floor: String((delivery && delivery.floor) || '').slice(0, 20),

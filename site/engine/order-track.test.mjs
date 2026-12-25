@@ -53,7 +53,8 @@ test('the guest lookup route is rate-limited, needs both values, and answers onl
   const body = src.slice(i, i + 1800);
   assert.match(body, /guestRateOk\('track:'/, 'rate-limited per IP');
   assert.match(body, /phoneMatches\(/, 'the phone must match');
-  assert.match(body, /json\(200, publicStatus\(remote\)\)/, 'only the public fields are returned');
+  assert.match(body, /json\(200, \{ \.\.\.publicStatus\(remote\), \.\.\.\(CARE && isDelivered\(remote\) \? \{ review: CARE\.ask\(remote\.id\)\.token \} : \{\}\) \}\)/,
+    'only the public fields, and the review link of a delivered order');
   assert.equal((body.match(/notFound\(\)/g) || []).length >= 4, true, 'every failure looks the same');
 });
 

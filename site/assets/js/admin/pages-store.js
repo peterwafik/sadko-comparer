@@ -21,6 +21,25 @@
   const ecwidLink = (hash, label) => STORE_ID ? '<a class="btn btn--ghost btn--sm" target="_blank" rel="noopener" href="https://my.ecwid.com/store/' + STORE_ID + '#' + hash + '">' + I.ext + (label || t('فتح فى إكويد', 'Open in Ecwid')) + '</a>' : '';
   async function storeId() { if (!STORE_ID) { const m = await A.api('GET', 'me'); STORE_ID = m.storeId || null; } return STORE_ID; }
 
+  /* ---- why an order was cancelled (engine/order-care.mjs) ---- */
+  const why = k => (A.CANCEL[k] ? t(A.CANCEL[k][0], A.CANCEL[k][1]) : k);
+  const whyOpts = first => [{ value: '', label: first || t('اختر السبب', 'Choose the reason') }].concat(Object.keys(A.CANCEL).map(k => ({ value: k, label: why(k) })));
+  const isOff = v => ['CANCELLED', 'REFUNDED'].includes(v.paymentStatus) || ['WILL_NOT_DELIVER', 'RETURNED'].includes(v.fulfillmentStatus);
+  async function noReason(box, reload) {
+    const r = await A.api('GET', 'store/orders/cancelled'); if (!box.isConnected) return;
+    if (!r.ok || !r.missing) { box.innerHTML = ''; return; }
+    box.innerHTML = '<details class="node" style="margin-bottom:14px"><summary><b>' + t('طلبات ملغاة بلا سبب: ', 'Cancelled orders without a reason: ') + A.num(r.missing) + '</b> <span class="small muted">' +
+      t('من ' + A.num(r.cancelled) + ' ملغاة فى آخر ٦٠ يوماً', 'of ' + A.num(r.cancelled) + ' cancelled in the last 60 days') + '</span></summary><div class="node__b"><p class="small muted">' +
+      t('أُلغيت من إكويد مباشرة. سجّل السبب هنا ليظهر فى التقرير.', 'These were cancelled in Ecwid itself. Record the reason here so it appears in the report.') + '</p><div class="tbl-wrap"><table class="tbl"><tbody>' +
+      r.orders.map(o => '<tr data-o="' + esc(o.id) + '"><td><b class="ltr">' + esc(o.number) + '</b><div class="tiny muted">' + esc(A.date(o.createdAt)) + '</div></td><td>' + esc(o.name) + '<div class="tiny muted ltr">' + esc(o.phone) + '</div></td><td class="num">' + A.money(o.total) + '</td><td>' +
+        A.select('reason', whyOpts(), '', 'aria-label="' + t('سبب الإلغاء', 'Reason') + '"') + ' ' + A.input('note', '', 'maxlength="300" placeholder="' + t('ملاحظة (اختيارى)', 'Note (optional)') + '"') + '</td><td><button class="btn btn--sm">' + t('حفظ', 'Save') + '</button></td></tr>').join('') +
+      '</tbody></table></div></div></details>';
+    box.querySelectorAll('tr[data-o]').forEach(tr => { const b = tr.querySelector('button'); b.onclick = async () => {
+      b.disabled = true; const v = A.formData(tr), x = await A.api('POST', 'store/orders/cancelled', { id: tr.dataset.o, reason: v.reason, note: v.note }); b.disabled = false;
+      if (A.report(x, t('تم حفظ السبب.', 'Reason saved.'))) { tr.remove(); if (!box.querySelector('tr[data-o]')) noReason(box, reload); if (reload) reload(); }
+    }; });
+  }
+
   /* =================== orders =================== */
   A.page('orders', {
     group: 'store', icon: 'order', label: ['الطلبات', 'Orders'], source: 'ecwid',
@@ -28,7 +47,7 @@
     async render(el, ctx) {
       await storeId();
       const st = { page: 1, q: ctx.query.get('q') || '', status: ctx.query.get('status') || '' };
-      el.innerHTML = '<div id="queue"></div><div class="toolbar"><input class="input grow" id="q" placeholder="' + t('ابحث برقم الطلب أو الاسم أو الهاتف أو البريد', 'Search by order number, name, phone or email') + '" value="' + esc(st.q) + '">' +
+      el.innerHTML = '<div id="queue"></div><div id="noreason"></div><div class="toolbar"><input class="input grow" id="q" placeholder="' + t('ابحث برقم الطلب أو الاسم أو الهاتف أو البريد', 'Search by order number, name, phone or email') + '" value="' + esc(st.q) + '">' +
         A.select('status', [{ value: '', label: t('كل الحالات', 'All statuses') }].concat(opts(FUL)), st.status, 'id="status"') + '</div><div id="list">' + A.loading() + '</div>';
       const load = async () => {
         const list = el.querySelector('#list');
@@ -43,13 +62,13 @@
           r.orders.map(o => '<tr class="click" data-id="' + o.id + '"><td><b class="ltr">' + esc(o.number) + '</b>' + (o.ref ? '<div class="tiny muted ltr">' + esc(o.ref) + '</div>' : '<div class="tiny muted">' + t('خدمة العملاء', 'Customer care') + '</div>') + '</td>' +
             '<td class="num">' + esc(A.date(o.createdAt, true)) + '</td><td>' + esc(o.name) + '<div class="tiny muted ltr">' + esc(o.phone || o.email) + '</div></td>' +
             '<td class="num"><b>' + A.money(o.total) + '</b>' + (o.coupon ? '<div class="tiny muted">' + t('كوبون ', 'coupon ') + '<span class="ltr">' + esc(o.coupon) + '</span></div>' : '') + '</td>' +
-            '<td>' + chip(PAY, o.paymentStatus) + '</td><td>' + chip(FUL, o.fulfillmentStatus) + '</td><td class="ltr small">' + esc(o.tracking || '') + '</td></tr>').join('') + '</tbody></table></div>';
+            '<td>' + chip(PAY, o.paymentStatus) + '</td><td>' + chip(FUL, o.fulfillmentStatus) + (o.off ? '<div class="tiny muted">' + esc(o.cancel ? why(o.cancel.reason) : t('بلا سبب مسجّل', 'no reason recorded')) + '</div>' : '') + '</td><td class="ltr small">' + esc(o.tracking || '') + '</td></tr>').join('') + '</tbody></table></div>';
         list.appendChild(A.pager(st.page, r.pages, p => { st.page = p; load(); }));
         list.querySelectorAll('tr[data-id]').forEach(tr => { tr.onclick = () => orderDetail(tr.dataset.id, load); });
       };
       el.querySelector('#q').oninput = A.debounce(e => { st.q = e.target.value.trim(); st.page = 1; load(); }, 400);
       el.querySelector('#status').onchange = e => { st.status = e.target.value; st.page = 1; load(); };
-      load();
+      load(); noReason(el.querySelector('#noreason'), load);
     },
   });
   function queue(box, q) {
@@ -89,16 +108,23 @@
         '</div><div><form id="of">' +
           A.field(t('حالة التجهيز', 'Fulfilment'), A.select('fulfillmentStatus', opts(FUL), o.fulfillmentStatus)) +
           A.field(t('حالة الدفع', 'Payment status'), A.select('paymentStatus', opts(PAY), o.paymentStatus)) +
+          '<div id="whyBox"' + (o.off ? '' : ' hidden') + '>' + A.field(t('سبب الإلغاء أو الإرجاع', 'Why it was cancelled or returned'), A.select('cancelReason', whyOpts(), o.cancel ? o.cancel.reason : ''), t('مطلوب عند الإلغاء. لا يراه العميل.', 'Needed when cancelling. Never shown to the customer.')) +
+            A.field(t('ملاحظة عن السبب', 'Note about the reason'), A.input('cancelNote', o.cancel ? o.cancel.note : '', 'maxlength="300"')) + '</div>' +
           A.field(t('رقم الشحنة', 'Tracking number'), A.input('trackingNumber', o.tracking, 'dir="ltr"'), t('يظهر للعميل فى صفحة طلباته مع رابط موفكس.', 'Shown to the customer on their orders page with a Movex link.')) +
           A.field(t('ملاحظات داخلية', 'Internal notes'), A.textarea('privateAdminNotes', o.adminNotes), t('لا يراها العميل.', 'Never shown to the customer.')) +
           '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="submit">' + t('حفظ فى إكويد', 'Save to Ecwid') + '</button>' + ecwidLink('order:id=' + o.id) + '</div></form></div></div>',
       actions: false,
     });
     const f = document.getElementById('of');
+    const whyBox = f.querySelector('#whyBox');
+    f.onchange = () => { whyBox.hidden = !isOff(A.formData(f)); };
     f.onsubmit = async e => {
       e.preventDefault();
+      const v = A.formData(f);
+      if (!isOff(v)) { delete v.cancelReason; delete v.cancelNote; }
+      else if (!o.off && !v.cancelReason) { whyBox.hidden = false; f.elements.cancelReason.focus(); A.toast(t('اختر سبب الإلغاء أولاً.', 'Choose the reason first.'), true); return; }
       const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
-      const x = await A.api('PATCH', 'store/orders/' + o.id, A.formData(f));
+      const x = await A.api('PATCH', 'store/orders/' + o.id, v);
       btn.disabled = false;
       if (A.report(x, t('تم التحديث فى إكويد.', 'Updated in Ecwid.'))) reload();
     };

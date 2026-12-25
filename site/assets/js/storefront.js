@@ -493,7 +493,7 @@
           ' role="group" aria-roledescription="slide" aria-label="' + esc(adAlt(x)) + '"' +
           (i === 0 ? '' : ' aria-hidden="true" tabindex="-1"') + '>' +
           '<img src="' + esc(x.image) + '" alt="' + esc(adAlt(x)) + '"' +
-            (i === 0 ? '' : ' loading="lazy"') + ' decoding="async">' +
+            (i === 0 ? ' fetchpriority="high"' : ' loading="lazy"') + ' decoding="async">' +
         '</a>';
       }).join('') + '</div>' + arrows + dots +
     '</section>';

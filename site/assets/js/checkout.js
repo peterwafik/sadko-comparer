@@ -49,13 +49,32 @@
       return norm.indexOf(m.brandKey) === -1 ? 'unlikely' : null;
     }
 
-    /* Ecwid's methods, shaped like the built-in ones. No English titles: the
-       store holds no usable translations, and the method name is what the
-       customer will be told on the phone anyway. */
+    /* The names and notes are typed in Arabic in Ecwid. On the English page the
+       known ones are put into English; anything new keeps Ecwid's own words. */
+    const AR = /[\u0600-\u06FF]/;
+    function enTitle(s) {
+      s = String(s || '').trim();
+      if (!A.EN() || !AR.test(s)) return s;
+      if (/cash on delivery|عند الاستلام/i.test(s)) return 'Cash on delivery';
+      if (/البنك الا?أ?هلي/.test(s)) {
+        const m = /([0-9٠-٩]+)\s*ا?أ?شهر/.exec(s), months = m && m[1].replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+        return 'National Bank of Egypt instalments' + (months ? ' (' + months + ' months' + (/بدون فوائد/.test(s) ? ', no interest' : '') + ')' : '') +
+          (/كريازى|كريازي/.test(s) ? ', Kiriazi products only' : '');
+      }
+      if (/مبادرة العربى/.test(s)) return 'El Araby instalment offer (El Araby products only)';
+      return s;
+    }
+    function enNote(s) {
+      s = String(s || '').trim();
+      if (!A.EN() || !AR.test(s)) return s;
+      return /سيتم التواصل/.test(s) && /رابط/.test(s) ? 'We will contact you with the payment link.' : s;
+    }
+
+    /* Ecwid's methods, shaped like the built-in ones. */
     function fromLive() {
       return LIVE.map(function (m) {
         var hint = basketHint(m);
-        var d = m.instructions || '';
+        var d = enNote(m.instructions);
         if (m.restricted) {
           d = (d ? d.replace(/\.\s*$/, '') + '. ' : '') + t('متاح على منتجات ' + (m.brand || '') + ' فقط، وتؤكده خدمة العملاء.',
                                        'Available on ' + (m.brandEn || m.brand || '') + ' products only; customer care confirms.');
@@ -64,7 +83,7 @@
           d += ' ' + t('لا يبدو أن سلتك تحتوى على منتجات ' + (m.brand || '') + '، راجع خدمة العملاء قبل الاختيار.',
                        'Your basket does not appear to contain ' + (m.brandEn || m.brand || '') + ' products, so check with customer care first.');
         }
-        return { k: m.id, l: m.title, d: d, ok: true, warn: hint === 'unlikely' };
+        return { k: m.id, l: enTitle(m.title), d: d, ok: true, warn: hint === 'unlikely' };
       }).concat([CARD_NOTE()]);
     }
 
@@ -124,6 +143,7 @@
     let GUEST = true;
 
     function render(user) {
+      DRAW++;
       const items = window.skCart.items();
       if (!items.length) {
         root.innerHTML = '<div class="panel">' + A.empty(
@@ -138,8 +158,9 @@
         if (GUEST) { root.innerHTML = form(null, items); wire(null, items); return; }
         root.innerHTML = needSignIn(items); wireSummaryOnly(); return;
       }
-      root.innerHTML = form(user, items);
-      wire(user, items);
+      /* The last order's address is a help, not a condition: 1.5 s, then on. */
+      const turn = ++DRAW, show = () => { if (turn !== DRAW) return; root.innerHTML = form(user, items); wire(user, items); };
+      Promise.race([lastDelivery(), new Promise(r => setTimeout(r, 1500))]).then(show);
     }
 
     /* ---- cart summary, reused by every state ----
@@ -252,6 +273,13 @@
          one form serves both and cannot drift into two. */
       const guest = !u;
       const p = (u && u.profile) || {};
+      /* What we already know, so nothing is typed twice: the account first,
+         then the customer's own last order, then what they asked this device
+         to remember (an account only uses details remembered under its email). */
+      const kept = remembered(), dev = kept && (!u || kept.email === u.email) ? kept : {}, last = LAST || {};
+      const known = k => (u && u[k]) || last[k] || dev[k] || '';
+      const gov = p.governorate || last.governorate || dev.governorate || '';
+      const lift = p.hasLift != null ? !!p.hasLift : last.hasLift != null ? !!last.hasLift : !!dev.hasLift;
       return '<div class="grid2"><div>' +
         (guest ? '<div class="panel"><p class="panel__sub" style="margin:0">' +
             t('أنت تُكمل كزائر، دون حساب. وإن كان لديك حساب، ',
@@ -263,19 +291,19 @@
         '<div class="panel"><h2 class="panel__h">' + t('بيانات التوصيل', 'Delivery details') + '</h2>' +
           '<form id="coForm">' +
             '<div class="row">' +
-              lbl('name', t('الاسم', 'Name'), (u && u.name) || '') +
-              lbl('phone', t('الهاتف المحمول', 'Mobile'), (u && u.phone) || '') +
+              lbl('name', t('الاسم', 'Name'), known('name'), 'autocomplete="name" maxlength="80"') +
+              lbl('phone', t('الهاتف المحمول', 'Mobile'), known('phone'), PHONE_ATTRS + ' autocomplete="tel" placeholder="01XXXXXXXXX"') +
             '</div>' +
             /* Optional second mobile (admin ticket #5). Staff ring it when the
                first does not answer; it reaches Ecwid in the order notes. */
             '<label class="field"><span class="field__l">' + t('هاتف محمول آخر (اختيارى)', 'Second mobile (optional)') + '</span>' +
-              '<input class="input" name="phone2" type="tel" inputmode="tel" maxlength="30">' +
+              '<input class="input" name="phone2" value="' + esc(last.phone2 || dev.phone2 || '') + '" ' + PHONE_ATTRS + ' autocomplete="off">' +
               '<span class="field__h">' + t('إن وُجد، نتصل عليه إذا لم نتمكن من الوصول إليك على الرقم الأول.',
                 'If you have one, we call it when we cannot reach you on the first number.') + '</span></label>' +
             /* A guest has no account to take an email from, and Ecwid files
                the order — and the customer record staff search — under it. */
             (guest ? '<label class="field"><span class="field__l">' + t('البريد الإلكترونى', 'Email') +
-                '</span><input class="input" type="email" name="email" required autocomplete="email" dir="ltr">' +
+                '</span><input class="input" type="email" inputmode="email" name="email" required autocomplete="email" autocapitalize="none" dir="ltr" value="' + esc(dev.email || '') + '">' +
                 '<span class="field__h">' + t('يُرسَل عليه رقم الطلب وتأكيده.',
                   'The order number and its confirmation are sent to this address.') + '</span></label>' : '') +
             '<label class="field"><span class="field__l">' + t('المحافظة', 'Governorate') + '</span>' +
@@ -283,20 +311,23 @@
                  A saved value no longer in the list — the old «أخرى» — leaves
                  nothing selected, so the customer picks a real one. If the list
                  could not load, the three metro areas keep checkout working. */
-              '<select class="select" name="governorate" required><option value="">' + t('اختر المحافظة', 'Choose governorate') + '</option>' +
+              '<select class="select" name="governorate" required autocomplete="address-level1"><option value="">' + t('اختر المحافظة', 'Choose governorate') + '</option>' +
               (GOVS || [{ ar: 'القاهرة', en: 'Cairo' }, { ar: 'الجيزة', en: 'Giza' }, { ar: 'الإسكندرية', en: 'Alexandria' }, { ar: 'أخرى', en: 'Other (fee confirmed by customer care)' }])
-                .map(g => '<option value="' + esc(g.ar) + '"' + (p.governorate === g.ar ? ' selected' : '') + '>' + esc(t(g.ar, g.en)) + '</option>').join('') +
+                .map(g => '<option value="' + esc(g.ar) + '"' + (gov === g.ar ? ' selected' : '') + '>' + esc(t(g.ar, g.en)) + '</option>').join('') +
               '</select></label>' +
             '<label class="field"><span class="field__l">' + t('العنوان بالتفصيل', 'Full address') + '</span>' +
-              '<textarea class="textarea" name="address" maxlength="300" required>' + esc((u && u.address) || '') + '</textarea></label>' +
+              '<textarea class="textarea" name="address" maxlength="300" required autocomplete="street-address">' + esc(known('address')) + '</textarea></label>' +
             '<div class="row">' +
-              lbl('floor', t('الدور', 'Floor'), p.floor || '') +
+              lbl('floor', t('الدور', 'Floor'), p.floor || last.floor || dev.floor || '', 'autocomplete="off" maxlength="20"') +
               '<label class="field"><span class="field__l">' + t('هل يوجد مصعد؟', 'Is there a lift?') + '</span>' +
-                '<select class="select" name="hasLift"><option value="yes"' + (p.hasLift ? ' selected' : '') + '>' + t('نعم', 'Yes') + '</option>' +
-                '<option value="no"' + (p.hasLift ? '' : ' selected') + '>' + t('لا', 'No') + '</option></select></label>' +
+                '<select class="select" name="hasLift"><option value="yes"' + (lift ? ' selected' : '') + '>' + t('نعم', 'Yes') + '</option>' +
+                '<option value="no"' + (lift ? '' : ' selected') + '>' + t('لا', 'No') + '</option></select></label>' +
             '</div>' +
             '<label class="field"><span class="field__l">' + t('ملاحظات للمندوب (اختيارى)', 'Notes for the courier (optional)') + '</span>' +
-              '<textarea class="textarea" name="note" maxlength="500" style="min-height:66px"></textarea></label>' +
+              '<textarea class="textarea" name="note" maxlength="500" style="min-height:66px" autocomplete="off"></textarea></label>' +
+            '<label class="co-keep"><input type="checkbox" name="keep"' + (kept ? ' checked' : '') + '><span>' +
+              t('احفظ هذه البيانات على هذا الجهاز للطلب القادم', 'Remember these details on this device for next time') +
+              '<i>' + t('لا تختره على جهاز يستخدمه غيرك.', 'Leave it off on a shared device.') + '</i></span></label>' +
 
             '<h3 class="panel__h mt24">' + t('طريقة الدفع', 'Payment method') + '</h3>' +
             '<div class="stack">' + PAYMENTS().map((m, i) =>
@@ -316,9 +347,41 @@
           '</form></div></div>' +
         '<div id="coSummary">' + summary(items, true) + '</div></div>';
     }
-    function lbl(name, label, value) {
+    /* ---- details already known, and the phone check ---- */
+    const KEEP = 'sadko-checkout-v1', PHONE_ATTRS = 'type="tel" inputmode="tel" dir="ltr" maxlength="30"';
+    let LAST = null, DRAW = 0;                       // delivery details of the account's last order here
+    function remembered() { try { const v = JSON.parse(localStorage.getItem(KEEP)); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } }
+    function remember(v) { try { if (v) localStorage.setItem(KEEP, JSON.stringify(v)); else localStorage.removeItem(KEEP); } catch (e) {} }
+    async function lastDelivery() {
+      try { const o = (await Au.orders()).find(x => x && x.origin !== 'ecwid' && x.delivery && x.delivery.address); LAST = o ? o.delivery : null; } catch (e) { LAST = null; }
+    }
+    /* An Egyptian mobile as 01XXXXXXXXX, or ''. Same rule as the server's
+       (engine/accounts.mjs egyptMobile), Arabic digits and +20 included. */
+    function mobileOf(v) {
+      const s = String(v || '').replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x0660).replace(/[۰-۹]/g, d => d.charCodeAt(0) - 0x06F0)
+        .replace(/[\s().\-\u200e\u200f\u202a-\u202e]/g, '');
+      const m = /^(?:(?:\+|00)?20)?0?(1[0125]\d{8})$/.exec(s);
+      return m ? '0' + m[1] : '';
+    }
+    function checkPhone(input, say) {
+      const v = input.value.trim(), ok = v ? !!mobileOf(v) : !input.required, box = input.closest('.field');
+      let e = box.querySelector('.field__err');
+      if (ok || say) {
+        input.classList.toggle('is-bad', !ok); input.setAttribute('aria-invalid', String(!ok));
+        if (ok && e) e.remove();
+        if (!ok) {
+          if (!e) { e = document.createElement('span'); e.className = 'field__err'; e.id = 'err-' + input.name; e.setAttribute('role', 'alert'); input.after(e); input.setAttribute('aria-describedby', e.id); }
+          const n = v.replace(/[^0-9٠-٩۰-۹]/g, '').length;
+          e.textContent = !v ? t('اكتب رقم الهاتف المحمول.', 'Enter your mobile number.')
+            : /^[0٠۰]?[1١۱]/.test(v) && n < 11 ? t('الرقم ناقص. رقم المحمول ١١ رقماً ويبدأ بـ 01.', 'This number is too short. A mobile number has 11 digits and starts with 01.')
+            : t('هذا الرقم غير صحيح. رقم المحمول ١١ رقماً ويبدأ بـ 010 أو 011 أو 012 أو 015.', 'This number is not right. A mobile number has 11 digits and starts with 010, 011, 012 or 015.');
+        }
+      }
+      return ok;
+    }
+    function lbl(name, label, value, attrs) {
       return '<label class="field" style="margin:0 0 14px"><span class="field__l">' + esc(label) + '</span>' +
-        '<input class="input" name="' + name + '" value="' + esc(value || '') + '" required></label>';
+        '<input class="input" name="' + name + '" value="' + esc(value || '') + '" required ' + (attrs || '') + '></label>';
     }
 
     function wireSummaryOnly() {}
@@ -397,9 +460,23 @@
         refresh();
       });
 
+      /* A wrong number is said on leaving the field, cleared while it is being
+         corrected, and never sent. */
+      const phones = [f.elements.phone, f.elements.phone2];
+      phones.forEach(i => {
+        i.addEventListener('blur', () => { if (i.value.trim()) checkPhone(i, true); });
+        i.addEventListener('input', () => checkPhone(i, i.classList.contains('is-bad')));
+      });
+      f.elements.keep.addEventListener('change', e => { if (!e.target.checked) remember(null); });
+
       f.addEventListener('submit', async e => {
         e.preventDefault();
+        const wrong = phones.filter(i => !checkPhone(i, true))[0];
+        if (wrong) { wrong.scrollIntoView({ block: 'center' }); wrong.focus({ preventScroll: true }); return; }
         const fd = new FormData(f);
+        phones.forEach(i => fd.set(i.name, mobileOf(i.value)));
+        remember(fd.get('keep') ? { email: user ? user.email : String(fd.get('email') || '').trim(), name: fd.get('name'), phone: fd.get('phone'), phone2: fd.get('phone2'),
+          governorate: fd.get('governorate'), address: fd.get('address'), floor: fd.get('floor'), hasLift: fd.get('hasLift') === 'yes' } : null);
         const btn = f.querySelector('button[type=submit]');
         btn.disabled = true; btn.textContent = t('جارى التسجيل…', 'Recording…');
         const lines = items.map(i => ({ id: i.id, title: i.title, price: i.price, qty: i.qty, image: i.image }));

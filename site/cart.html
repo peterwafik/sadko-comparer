@@ -32,7 +32,7 @@
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/cairo-v31-arabic.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/cairo-v31-latin.woff2" crossorigin>
 <link rel="stylesheet" href="assets/css/fonts.css?v=1">
-<link rel="stylesheet" href="assets/css/category.css?v=c14">
+<link rel="stylesheet" href="assets/css/category.css?v=c15">
 <style>
 :root{--accent:#2E7E88;--accent-ink:#2A7779;--on-accent: #fff;}
 .cart-layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:26px;align-items:start;}
@@ -89,7 +89,7 @@
       <p class="note" data-i18n="paynote">الدفع عند الاستلام أو بتحويل بنكى أو فى المعرض، أما الدفع بالبطاقة عبر الإنترنت فغير متاح بعد. وتُحسب رسوم التوصيل عند إتمام الطلب، أما رسوم التركيب فتؤكدها معك خدمة العملاء هاتفياً. وللتقسيط اسأل خدمة العملاء على 19140.</p>
     </aside>
   </div>
-  <p class="empty" id="empty" hidden>سلتك فارغة. <a href="shop" data-i18n="toshop">تفضّل إلى المتجر</a> أو تجوّل فى <a href="./" data-i18n="tohouse">منزل صادكو</a> واضغط على أى جهاز يعجبك.</p>
+  <p class="empty" id="empty" hidden><span data-i18n="empty1">سلتك فارغة.</span> <a href="shop" data-i18n="toshop">تفضّل إلى المتجر</a> <span data-i18n="empty2">أو تجوّل فى</span> <a href="./" data-i18n="tohouse">منزل صادكو</a> <span data-i18n="empty3">واضغط على أى جهاز يعجبك.</span></p>
 </main>
 
 <footer class="foot">
@@ -116,6 +116,9 @@ document.addEventListener('DOMContentLoaded', () => {
     "byemail": "Send the order by email",
     "save": "Save the order to “Orders”",
     "clear": "Empty the cart",
+    "empty1": "Your cart is empty.",
+    "empty2": "or walk through",
+    "empty3": "and tap any appliance you like.",
     "toshop": "Head to the shop",
     "tohouse": "the SADKO house",
     "paynote": "Cash on delivery, bank transfer or payment in the showroom. Online card payment is not available yet. The delivery fee is calculated at checkout, and customer care confirms any installation charge with you by phone. For instalments, ask customer care on 19140."

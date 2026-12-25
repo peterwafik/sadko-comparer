@@ -1,4 +1,5 @@
 // site/engine/ecwid-webhook.test.mjs
+import { createProductQueue } from './product-queue.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
@@ -146,31 +147,31 @@ test('a signed event for a DIFFERENT store is detectable', () => {
 import { readFileSync as _read } from 'node:fs';
 import _path from 'node:path';
 const SERVER_SRC = _read(_path.join(import.meta.dirname, '..', 'compare-server.mjs'), 'utf8');
+const QUEUE_SRC = /function productQueue\(\)[\s\S]{0,700}/.exec(SERVER_SRC)[0];
 
 test('a product webhook also refreshes the ad folders', () => {
   const route = /u\.pathname === '\/api\/ecwid\/webhook'[\s\S]{0,3000}/.exec(SERVER_SRC)[0];
-  assert.match(route, /alsoFolders/);
-  assert.match(route, /es\.syncAdFolders\(\)/);
+  assert.match(route, /bg\(productQueue\(\)\.add\(ev\)\)/);
+  assert.match(QUEUE_SRC, /syncAdFolders\(\)/);
 });
 
 test('the folder re-read is skipped when no folders are configured', () => {
   /* A store still on the banner- SKU convention must not pay for a request
      it has no use for. */
-  const route = /u\.pathname === '\/api\/ecwid\/webhook'[\s\S]{0,3000}/.exec(SERVER_SRC)[0];
-  assert.match(route, /Object\.keys\(ECWID_AD_FOLDERS\)\.length/);
+  assert.match(QUEUE_SRC, /Object\.keys\(ECWID_AD_FOLDERS\)\.length/);
 });
 
-test('a failing folder re-read cannot lose the product update', () => {
+test('a failing folder re-read cannot lose the product update', async () => {
   /* The product itself is already mirrored by then; the folder read is a
      bonus and must not reject the chain before invalidate() runs. */
-  const route = /u\.pathname === '\/api\/ecwid\/webhook'[\s\S]{0,3000}/.exec(SERVER_SRC)[0];
-  assert.match(route, /syncAdFolders\(\)\.catch\(\(\) => \{\}\)/);
+  const did = [];
+  await createProductQueue({ apply: () => { did.push('product'); }, folders: () => { throw new Error('down'); }, changed: () => { did.push('refresh'); }, changedMs: 0 }).add({ entityId: '1' });
+  assert.equal(did[0], 'product'); assert.equal(did.at(-1), 'refresh');
 });
 
-test('the cache is still invalidated after the work, not before', () => {
+test('the cache is still invalidated after the work, not before', async () => {
   /* Invalidating first would rebuild from the pre-update mirror. */
-  const route = /u\.pathname === '\/api\/ecwid\/webhook'[\s\S]{0,3000}/.exec(SERVER_SRC)[0];
-  const chain = /es\.applyProductEvent\(ev\)[\s\S]{0,300}/.exec(route)[0];
-  assert.ok(chain.indexOf('.then(alsoFolders)') < chain.indexOf('.then(done)'),
-    'the folder read must run before the cache is invalidated');
+  const did = [];
+  await createProductQueue({ apply: async () => { did.push('product'); }, folders: async () => { did.push('folders'); }, changed: () => { did.push('refresh'); }, changedMs: 0 }).add({ entityId: '1' });
+  assert.deepEqual(did, ['product', 'refresh', 'folders', 'refresh']);
 });
